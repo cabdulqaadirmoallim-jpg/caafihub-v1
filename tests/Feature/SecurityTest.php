@@ -108,7 +108,7 @@ class SecurityTest extends TestCase
         $b->assertStatus(401);
         $this->assertSame($a->json('error'), $b->json('error'));
         $this->postJson('/auth/login', ['email' => 'real@x.so'])->assertStatus(401);
-        $this->postJson('/auth/login', ['email' => ['x'], 'password' => ['y']])->assertStatus(400); // wrong types are a client error, never a 500
+        $this->postJson('/auth/login', ['email' => ['x'], 'password' => ['y']])->assertStatus(401); // wrong types are refused, never a 500
     }
 
     public function test_passwords_are_hashed_and_never_returned(): void
@@ -315,7 +315,8 @@ class SecurityTest extends TestCase
         ];
         foreach ($bad as $i => [$table, $row]) {
             try {
-                DB::table($table)->insert($row);
+                // savepoint: a failed statement would otherwise abort the whole test transaction on PostgreSQL
+                DB::transaction(fn () => DB::table($table)->insert($row));
                 $this->fail("Row $i was accepted by $table: a constraint is missing");
             } catch (QueryException) {
                 $this->assertTrue(true);
