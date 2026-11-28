@@ -1,0 +1,201 @@
+// Run: node --test tests/js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const CH = require('../../public/assets/js/core.js');
+
+const mem = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
+const listing = (o = {}) => Object.assign({
+  id: 1, name: 'Paracetamol', strength: '500mg', form: 'tablet', requires_prescription: 0,
+  unit_price_cents: 50, min_order_qty: 10, available: 100, seller_org_id: 7, seller_name: 'WH One',
+}, o);
+
+test('toCents: exact decimal parsing, no float errors', () => {
+  assert.equal(CH.toCents('12.5'), 1250);
+  assert.equal(CH.toCents('12,50'), 1250);
+  assert.equal(CH.toCents('0.1'), 10);
+  assert.equal(CH.toCents('19.99'), 1999);
+  assert.equal(CH.toCents(' 3 '), 300);
+  assert.equal(CH.toCents('1.234'), null);
+  assert.equal(CH.toCents('-1'), null);
+  assert.equal(CH.toCents('abc'), null);
+  assert.equal(CH.toCents(''), null);
+  assert.equal(CH.toCents(undefined), null);
+});
+
+test('money formats cents', () => {
+  assert.equal(CH.money(1250, 'USD'), '$12.50');
+  assert.equal(CH.money(0, 'USD'), '$0.00');
+});
+
+test('passwordStrength mirrors the server rule (8+ chars)', () => {
+  assert.equal(CH.passwordStrength('short').ok, false);
+  assert.equal(CH.passwordStrength('12345678').ok, true);
+  assert.ok(CH.passwordStrength('Correct-Horse-9!x').score >= 3);
+  assert.equal(CH.passwordStrength('').score, 0);
+});
+
+test('isEmail', () => {
+  assert.equal(CH.isEmail('a@b.so'), true);
+  assert.equal(CH.isEmail('nope'), false);
+  assert.equal(CH.isEmail('a b@c.so'), false);
+});
+
+test('shelfStatus: near-expiry batches are flagged like the server cutoff', () => {
+  CH.env.today = () => '2026-11-27';
+  assert.deepEqual(CH.shelfStatus('2026-11-26', 30), { state: 'expired', days: -1 });
+  assert.deepEqual(CH.shelfStatus('2026-12-26', 30), { state: 'near', days: 29 });
+  assert.deepEqual(CH.shelfStatus('2026-12-27', 30), { state: 'ok', days: 30 }); // expiry >= today+30 is sellable
+  assert.equal(CH.shelfStatus('2027-12-31', 30).state, 'ok');
+});
+
+test('cart: starts at MOQ, one seller, clamps to stock', () => {
+  const c = CH.createCart(mem());
+  assert.deepEqual(c.add(listing()), { ok: true });
+  assert.equal(c.lines()[0].qty, 10); // MOQ
+  assert.equal(c.total(), 500);
+  assert.deepEqual(c.add(listing({ id: 2, seller_org_id: 8 })), { ok: false, error: 'one_seller' });
+  c.setQty(1, 5000); assert.equal(c.lines()[0].qty, 100); // clamped to available
+  c.setQty(1, 0); assert.equal(c.lines()[0].qty, 1);
+  assert.deepEqual(c.add(listing({ id: 3, min_order_qty: 500 })), { ok: false, error: 'moq_gt_stock' });
+  c.add(listing()); assert.equal(c.lines()[0].qty, 2); // same listing: +1
+  c.remove(1);
+  assert.equal(c.lines().length, 0);
+  assert.equal(c.state().seller_org_id, null); // empty cart forgets the seller
+});
+
+test('cart: issues = moq / stock / rx (customer only) and payload shape', () => {
+  const c = CH.createCart(mem());
+  c.add(listing({ requires_prescription: 1 }));
+  c.setQty(1, 3); // below MOQ 10
+  const forCustomer = c.issues('customer').map((i) => i.code).sort();
+  assert.deepEqual(forCustomer, ['moq', 'rx']);
+  assert.deepEqual(c.issues('retailer').map((i) => i.code), ['moq']); // Rx is fine for businesses
+  c.setQty(1, 20);
+  assert.deepEqual(c.issues('retailer'), []);
+  assert.deepEqual(c.payload('cod'), { items: [{ listing_id: 1, qty: 20 }], payment_method: 'cod' });
+});
+
+test('cart persists in storage and survives corrupt data', () => {
+  const s = mem();
+  const a = CH.createCart(s); a.add(listing());
+  assert.equal(CH.createCart(s).lines().length, 1);
+  s.setItem('ch.cart', '{not json');
+  assert.equal(CH.createCart(s).lines().length, 0);
+});
+
+test('order status machine mirrors the API', () => {
+  assert.deepEqual(CH.actionsFor('placed', 'seller'), ['confirmed', 'cancelled']);
+  assert.deepEqual(CH.actionsFor('placed', 'buyer'), ['cancelled']);
+  assert.deepEqual(CH.actionsFor('confirmed', 'seller'), ['shipped', 'cancelled']);
+  assert.deepEqual(CH.actionsFor('confirmed', 'buyer'), ['cancelled']);
+  assert.deepEqual(CH.actionsFor('shipped', 'buyer'), ['delivered']);
+  assert.deepEqual(CH.actionsFor('shipped', 'seller'), []);
+  assert.deepEqual(CH.actionsFor('delivered', 'buyer'), []);
+  assert.deepEqual(CH.actionsFor('cancelled', 'seller'), []);
+  assert.equal(CH.roleIn({ buyer_org_id: 1, seller_org_id: 2 }, 1), 'buyer');
+  assert.equal(CH.roleIn({ buyer_org_id: 1, seller_org_id: 2 }, 2), 'seller');
+  assert.equal(CH.roleIn({ buyer_org_id: 1, seller_org_id: 2 }, 3), null);
+});
+
+test('homeFor routes each account to its own UI', () => {
+  const me = (role, type, kind) => ({ user: { role }, org: type ? { org_type: type, business_kind: kind || null } : null });
+  assert.equal(CH.homeFor(me('admin')), '/admin');
+  assert.equal(CH.homeFor(me('owner', 'customer')), '/customer');
+  assert.equal(CH.homeFor(me('owner', 'retailer', 'pharmacy')), '/retailer');
+  assert.equal(CH.homeFor(me('owner', 'retailer', 'clinic')), '/clinic');
+  assert.equal(CH.homeFor(me('owner', 'retailer')), '/retailer');
+  assert.equal(CH.homeFor(me('owner', 'wholesaler')), '/wholesaler');
+  assert.equal(CH.homeFor(me('owner', 'distributor')), '/wholesaler');
+  assert.equal(CH.homeFor(null), '/login');
+  assert.equal(CH.homeFor(me('owner')), '/login');
+});
+
+test('groupInventory folds (listing,batch) rows and keeps batch-less listings', () => {
+  const rows = [
+    { listing_id: 1, name: 'A', strength: '1', unit_price_cents: 5, min_order_qty: 1, batch_id: 10, batch_no: 'X', expiry_date: '2027-01-01', qty_on_hand: 4 },
+    { listing_id: 1, name: 'A', strength: '1', unit_price_cents: 5, min_order_qty: 1, batch_id: 11, batch_no: 'Y', expiry_date: '2027-02-01', qty_on_hand: 6 },
+    { listing_id: 2, name: 'B', strength: null, unit_price_cents: 9, min_order_qty: 2, batch_id: null, batch_no: null, expiry_date: null, qty_on_hand: null },
+  ];
+  const g = CH.groupInventory(rows);
+  assert.equal(g.length, 2);
+  assert.equal(g[0].batches.length, 2);
+  assert.equal(g[1].batches.length, 0);
+});
+
+test('errorText translates exact and pattern server messages (so + en)', () => {
+  assert.equal(CH.errorText('Wrong email or password', 'en'), 'Wrong email or password.');
+  assert.equal(CH.errorText('Wrong email or password', 'so'), 'Email ama password khalad ah.');
+  assert.equal(CH.errorText('Paracetamol: not enough stock', 'en'), 'Paracetamol: not enough stock.');
+  assert.match(CH.errorText('Paracetamol: minimum order is 10', 'so'), /Paracetamol.*10/);
+  assert.match(CH.errorText('Amoxicillin requires a prescription; buy it through a pharmacy', 'en'), /Amoxicillin needs a prescription/);
+  assert.match(CH.errorText('customer accounts cannot buy from wholesaler accounts', 'en'), /customer.*wholesaler/);
+  assert.match(CH.errorText('cannot change status from shipped to cancelled', 'en'), /Shipped to cancelled|from Shipped to cancelled/i);
+  assert.match(CH.errorText('only the seller can do this', 'so'), /Iibiye/);
+  assert.equal(CH.errorText("payment_method must be one of ('cod', 'mobile_money')", 'en'), 'Invalid payment method.');
+  assert.equal(CH.errorText('something unexpected', 'en'), 'something unexpected'); // unknown -> shown as is
+  assert.equal(CH.errorText('', 'en'), 'Something went wrong.');
+});
+
+test('t(): params, fallback to English, then to the key', () => {
+  assert.equal(CH.t('shop.stock', { n: 5 }, 'en'), 'In stock: 5');
+  assert.equal(CH.t('shop.stock', { n: 5 }, 'so'), 'Bakhaarka: 5');
+  assert.equal(CH.t('no.such.key', null, 'so'), 'no.such.key');
+  CH.setLang('en'); assert.equal(CH.lang(), 'en');
+  CH.setLang('xx'); assert.equal(CH.lang(), 'en'); // invalid ignored
+  CH.setLang('so'); assert.equal(CH.lang(), 'so');
+});
+
+// ---------- api / login ----------
+const fakeRes = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => { if (body === undefined) throw new Error('no body'); return body; } });
+
+test('api: sends bearer token + JSON, returns body', async () => {
+  CH.env.storage = mem(); CH.Auth.setToken('tok');
+  let seen;
+  CH.env.fetch = async (url, opts) => { seen = { url, opts }; return fakeRes(200, { ok: 1 }); };
+  assert.deepEqual(await CH.api('POST', '/orders', { a: 1 }), { ok: 1 });
+  assert.equal(seen.opts.headers.Authorization, 'Bearer tok');
+  assert.equal(seen.opts.headers['Content-Type'], 'application/json');
+  assert.equal(seen.opts.body, '{"a":1}');
+});
+
+test('api: server error message is surfaced with status', async () => {
+  CH.env.storage = mem();
+  CH.env.fetch = async () => fakeRes(409, { error: 'Paracetamol: not enough stock' });
+  await assert.rejects(() => CH.api('POST', '/orders', {}), (e) => e.status === 409 && e.message === 'Paracetamol: not enough stock');
+});
+
+test('api: 401 with a token clears it and redirects; 401 on login does not', async () => {
+  CH.env.storage = mem(); CH.Auth.setToken('old');
+  let to = null; CH.env.redirect = (u) => { to = u; };
+  CH.env.fetch = async () => fakeRes(401, { error: 'Invalid or expired token' });
+  await assert.rejects(() => CH.api('GET', '/me'));
+  assert.equal(to, '/login'); assert.equal(CH.Auth.token(), null);
+
+  to = null;
+  await assert.rejects(() => CH.api('POST', '/auth/login', { email: 'a', password: 'b' })); // no token -> no redirect loop
+  assert.equal(to, null);
+});
+
+test('api: network failure and non-JSON error bodies', async () => {
+  CH.env.storage = mem();
+  CH.env.fetch = async () => { throw new Error('offline'); };
+  await assert.rejects(() => CH.api('GET', '/x'), (e) => e.status === 0);
+  CH.env.fetch = async () => fakeRes(500, undefined);
+  await assert.rejects(() => CH.api('GET', '/x'), (e) => e.message === 'HTTP 500');
+});
+
+test('login stores the token and returns /me', async () => {
+  CH.env.storage = mem();
+  const calls = [];
+  CH.env.fetch = async (url, opts) => {
+    calls.push([opts.method, url]);
+    return url === '/auth/login' ? fakeRes(200, { token: 'T' }) : fakeRes(200, { user: { role: 'owner' }, org: { org_type: 'customer' } });
+  };
+  const me = await CH.login('a@b.so', 'pw');
+  assert.equal(CH.Auth.token(), 'T');
+  assert.equal(me.org.org_type, 'customer');
+  assert.deepEqual(calls, [['POST', '/auth/login'], ['GET', '/me']]);
+});

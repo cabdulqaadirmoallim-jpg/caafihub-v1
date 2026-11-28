@@ -1,0 +1,266 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** 1:1 port of tests/test_flow.py. Needs a PostgreSQL test database (see phpunit.xml notes in README). */
+class FlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PW = 'correct-horse-1';
+
+    private array $admin;
+    private array $meds;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::table('users')->insert([
+            'org_id' => null, 'name' => 'Admin', 'email' => 'admin@x.so',
+            'password_hash' => Hash::make(self::PW), 'role' => 'admin',
+        ]);
+        $this->admin = $this->actor('admin@x.so');
+    }
+
+    // ---------- helpers ----------
+
+    private function days(int $n): string
+    {
+        return now()->startOfDay()->addDays($n)->toDateString();
+    }
+
+    /** @return array{email:string,h:array} logged-in actor */
+    private function actor(string $email): array
+    {
+        $r = $this->postJson('/auth/login', ['email' => $email, 'password' => self::PW]);
+        $r->assertStatus(200);
+        return ['email' => $email, 'h' => ['Authorization' => 'Bearer ' . $r->json('token')]];
+    }
+
+    private function get(array $a, string $url): TestResponse
+    {
+        return $this->getJson($url, $a['h']);
+    }
+
+    private function post(array $a, string $url, array $data): TestResponse
+    {
+        return $this->postJson($url, $data, $a['h']);
+    }
+
+    private function makeOrg(string $type, string $name, bool $verify = true): array
+    {
+        $email = strtolower(str_replace(' ', '', $name)) . '@x.so';
+        $r = $this->postJson('/auth/register', [
+            'org_type' => $type, 'org_name' => $name, 'name' => 'Owner', 'email' => $email,
+            'password' => self::PW, 'license_no' => $type !== 'customer' ? "LIC-$name" : null,
+        ]);
+        $r->assertStatus(201);
+        if ($verify && $type !== 'customer') {
+            $this->post($this->admin, '/admin/orgs/' . $r->json('org_id') . '/status', ['status' => 'verified'])
+                ->assertStatus(200);
+        }
+        return $this->actor($email);
+    }
+
+    private function meds(): array
+    {
+        $out = [];
+        foreach ([['para', 'Paracetamol', false], ['amox', 'Amoxicillin', true]] as [$key, $name, $rx]) {
+            $r = $this->post($this->admin, '/medicines', [
+                'name' => $name, 'strength' => '500mg', 'form' => 'tablet', 'requires_prescription' => $rx,
+            ]);
+            $r->assertStatus(201);
+            $out[$key] = $r->json('id');
+        }
+        return $out;
+    }
+
+    private function stock(array $seller, int $medId, int $price = 100, int $moq = 1, array $batches = []): int
+    {
+        $lid = $this->post($seller, '/listings', [
+            'medicine_id' => $medId, 'unit_price_cents' => $price, 'min_order_qty' => $moq,
+        ])->json('id');
+        foreach ($batches as [$no, $exp, $qty]) {
+            $this->post($seller, "/listings/$lid/batches", ['batch_no' => $no, 'expiry_date' => $exp, 'qty' => $qty])
+                ->assertStatus(201);
+        }
+        return $lid;
+    }
+
+    // ---------- tests ----------
+
+    public function test_full_b2b_flow_with_fefo(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH One');
+        $rt = $this->makeOrg('retailer', 'Pharma One');
+        $lid = $this->stock($wh, $m['para'], 50, 10, [['LATE', $this->days(400), 100], ['EARLY', $this->days(90), 60]]);
+
+        $found = $this->get($rt, '/listings?q=para')->json();
+        $this->assertCount(1, $found);
+        $this->assertSame(160, $found[0]['available']);
+
+        $r = $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 100]]]);
+        $r->assertStatus(201);
+        $order = $r->json();
+        $this->assertSame(5000, $order['total_cents']);
+        // FEFO: earliest expiry batch consumed first (60), remainder (40) from the later one
+        $this->assertSame([['EARLY', 60], ['LATE', 40]],
+            array_map(fn ($i) => [$i['batch_no'], $i['qty']], $order['items']));
+        $this->assertSame(60, $this->get($rt, '/listings?q=para')->json()[0]['available']);
+
+        $oid = $order['id'];
+        $this->post($rt, "/orders/$oid/status", ['status' => 'confirmed'])->assertStatus(403);
+        $this->post($wh, "/orders/$oid/status", ['status' => 'confirmed'])->assertStatus(200);
+        $this->post($wh, "/orders/$oid/status", ['status' => 'shipped'])->assertStatus(200);
+        $this->post($wh, "/orders/$oid/status", ['status' => 'delivered'])->assertStatus(403);
+        $this->post($rt, "/orders/$oid/status", ['status' => 'delivered'])->assertStatus(200);
+        $this->post($rt, "/orders/$oid/status", ['status' => 'cancelled'])->assertStatus(409);
+        $roles = array_unique(array_column($this->get($wh, '/orders')->json(), 'my_role'));
+        $this->assertSame(['seller'], array_values($roles));
+    }
+
+    public function test_unverified_org_blocked(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Pending', false);
+        $this->post($wh, '/listings', ['medicine_id' => $m['para'], 'unit_price_cents' => 5])->assertStatus(403);
+        $this->get($wh, '/listings')->assertStatus(403);
+    }
+
+    public function test_v1_wholesaler_cannot_buy_but_can_after_flag_flip(): void
+    {
+        $m = $this->meds();
+        $dist = $this->makeOrg('distributor', 'Dist One');
+        $wh = $this->makeOrg('wholesaler', 'WH Two');
+        $lid = $this->stock($dist, $m['para'], 100, 1, [['B1', $this->days(300), 500]]);
+
+        $this->assertSame([], $this->get($wh, '/listings')->json()); // not even visible
+        $this->post($wh, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(403);
+
+        // Architecture check: V2 is a data change, not a code change
+        $this->post($this->admin, '/admin/trade-relationships',
+            ['seller_type' => 'distributor', 'buyer_type' => 'wholesaler', 'enabled' => true])->assertStatus(200);
+        $this->assertCount(1, $this->get($wh, '/listings')->json());
+        $this->post($wh, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(201);
+    }
+
+    public function test_wholesaler_cannot_sell_to_customer_and_customer_cannot_list(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Three');
+        $cust = $this->makeOrg('customer', 'Ali');
+        $lid = $this->stock($wh, $m['para'], 100, 1, [['B1', $this->days(300), 50]]);
+        $this->post($cust, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]])->assertStatus(403);
+        $this->post($cust, '/listings', ['medicine_id' => $m['para'], 'unit_price_cents' => 5])->assertStatus(403);
+    }
+
+    public function test_customer_buys_otc_not_rx_from_retailer(): void
+    {
+        $m = $this->meds();
+        $rt = $this->makeOrg('retailer', 'Pharma Two');
+        $cust = $this->makeOrg('customer', 'Hodan');
+        $otc = $this->stock($rt, $m['para'], 100, 1, [['B1', $this->days(300), 20]]);
+        $rx = $this->stock($rt, $m['amox'], 100, 1, [['B2', $this->days(300), 20]]);
+        $this->post($cust, '/orders', ['items' => [['listing_id' => $otc, 'qty' => 2]]])->assertStatus(201);
+        $r = $this->post($cust, '/orders', ['items' => [['listing_id' => $rx, 'qty' => 1]]]);
+        $r->assertStatus(403);
+        $this->assertStringContainsString('prescription', $r->json('error'));
+    }
+
+    public function test_stock_expiry_and_atomicity(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Four');
+        $rt = $this->makeOrg('retailer', 'Pharma Three');
+        $lid = $this->stock($wh, $m['para'], 100, 1, [['NEAR', $this->days(10), 1000], ['OK', $this->days(200), 5]]);
+        // near-expiry batch (<30 days) is not sellable; only 5 are available
+        $this->assertSame(5, $this->get($rt, '/listings')->json()[0]['available']);
+        $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 6]]])->assertStatus(409);
+        $inv = $this->get($wh, '/my/inventory')->json();
+        $byBatch = array_column($inv, 'qty_on_hand', 'batch_no');
+        ksort($byBatch);
+        $this->assertSame(['NEAR' => 1000, 'OK' => 5], $byBatch);
+        $this->post($wh, "/listings/$lid/batches", ['batch_no' => 'OLD', 'expiry_date' => $this->days(-1), 'qty' => 1])
+            ->assertStatus(400);
+    }
+
+    public function test_moq_and_cancel_restocks(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Five');
+        $rt = $this->makeOrg('retailer', 'Pharma Four');
+        $lid = $this->stock($wh, $m['para'], 100, 10, [['B1', $this->days(200), 50]]);
+        $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(400);
+        $oid = $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 30]]])->json('id');
+        $this->assertSame(20, $this->get($wh, '/my/inventory')->json()[0]['qty_on_hand']);
+        $this->post($wh, "/orders/$oid/status", ['status' => 'cancelled'])->assertStatus(200);
+        $this->assertSame(50, $this->get($wh, '/my/inventory')->json()[0]['qty_on_hand']);
+    }
+
+    public function test_order_privacy_and_validation(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Six');
+        $rt = $this->makeOrg('retailer', 'Pharma Five');
+        $other = $this->makeOrg('retailer', 'Pharma Six');
+        $lid = $this->stock($wh, $m['para'], 100, 1, [['B1', $this->days(200), 50]]);
+        $oid = $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]])->json('id');
+        $this->get($other, "/orders/$oid")->assertStatus(404);
+        $this->get($rt, "/orders/$oid")->assertStatus(200);
+        $this->post($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 'x']]])->assertStatus(400);
+        $this->post($rt, '/orders', ['items' => []])->assertStatus(400);
+        $this->post($rt, '/orders', ['items' => [['listing_id' => 9999, 'qty' => 1]]])->assertStatus(404);
+        $this->getJson('/orders')->assertStatus(401);
+    }
+
+    public function test_registration_rules(): void
+    {
+        $base = ['org_name' => 'X', 'name' => 'N', 'email' => 'a@b.so', 'password' => self::PW];
+        $this->postJson('/auth/register', $base + ['org_type' => 'manufacturer', 'license_no' => 'L'])->assertStatus(400);
+        $this->postJson('/auth/register', $base + ['org_type' => 'retailer'])->assertStatus(400);
+        $this->postJson('/auth/register', ['password' => 'short', 'org_type' => 'customer'] + $base)->assertStatus(400);
+        $this->postJson('/auth/register', $base + ['org_type' => 'customer'])->assertStatus(201);
+        $this->postJson('/auth/register', $base + ['org_type' => 'customer'])->assertStatus(409);
+    }
+
+    // hashlib.scrypt(b"correct-horse-1", salt=00112233..ff, n=2**14, r=8, p=1) — generated by Python
+    private const LEGACY_HASH = '00112233445566778899aabbccddeeff:9a8714f196534af2d5630990f5805adca1440bc7ccd7ee07f9fe3c73db4049e01aa605adf104423ead49cd6113cc45a52ffe9e837c2c4e7399ad675c04be7a67';
+
+    public function test_legacy_flask_scrypt_password_is_accepted_and_upgraded(): void
+    {
+        DB::table('users')->insert([
+            'org_id' => null, 'name' => 'Legacy', 'email' => 'legacy@x.so',
+            'password_hash' => self::LEGACY_HASH, 'role' => 'admin',
+        ]);
+
+        $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => 'wrong-password'])->assertStatus(401);
+        $this->assertSame(self::LEGACY_HASH, DB::table('users')->where('email', 'legacy@x.so')->value('password_hash'));
+
+        $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => self::PW])
+            ->assertStatus(200)->assertJsonStructure(['token']);
+
+        $new = DB::table('users')->where('email', 'legacy@x.so')->value('password_hash');
+        $this->assertStringNotContainsString(':', $new);
+        $this->assertTrue(Hash::check(self::PW, $new));
+        $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => self::PW])->assertStatus(200);
+    }
+
+    public function test_second_customer_without_licence_can_register(): void
+    {
+        // Regression for the prototype: str(None) stored the literal "None" as licence number,
+        // so a 2nd customer sending license_no:null collided on UNIQUE(license_no).
+        foreach (['c1@x.so', 'c2@x.so'] as $email) {
+            $this->postJson('/auth/register', [
+                'org_type' => 'customer', 'org_name' => 'C', 'name' => 'N', 'email' => $email,
+                'password' => self::PW, 'license_no' => null,
+            ])->assertStatus(201);
+        }
+    }
+}

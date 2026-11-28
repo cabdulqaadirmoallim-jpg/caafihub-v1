@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\OrderService;
+use App\Services\Trade;
+use App\Support\ApiError;
+use App\Support\Input;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use stdClass;
+
+class OrderController extends Controller
+{
+    public function store(Request $request): JsonResponse
+    {
+        $d = Input::body($request);
+        $items = $d['items'] ?? null;
+        if (!is_array($items) || $items === []) { // a JSON list; a JSON object decodes to stdClass
+            throw new ApiError('items required');
+        }
+        $want = [];
+        foreach ($items as $it) {
+            if (!$it instanceof stdClass) {
+                throw new ApiError('each item must be an object');
+            }
+            $it = (array) $it;
+            $lid = Input::toInt($it['listing_id'] ?? null, 'listing_id');
+            $want[$lid] = ($want[$lid] ?? 0) + Input::toInt($it['qty'] ?? null, 'qty', 1);
+        }
+        $pay = array_key_exists('payment_method', $d) ? $d['payment_method'] : 'cod';
+        if (!is_string($pay) || !in_array($pay, Trade::PAYMENT_METHODS, true)) {
+            throw new ApiError("payment_method must be one of ('cod', 'mobile_money')");
+        }
+
+        $oid = OrderService::place($request->attributes->get('org'), $want, $pay);
+        return response()->json(OrderService::toArray($oid), 201);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $org = $request->attributes->get('org');
+        $rows = DB::select(
+            "SELECT o.id, o.status, o.total_cents, o.created_at, "
+            . "CASE WHEN o.buyer_org_id=? THEN 'buyer' ELSE 'seller' END AS my_role, "
+            . 'b.name AS buyer_name, s.name AS seller_name FROM orders o '
+            . 'JOIN organizations b ON b.id=o.buyer_org_id '
+            . 'JOIN organizations s ON s.id=o.seller_org_id '
+            . 'WHERE o.buyer_org_id=? OR o.seller_org_id=? ORDER BY o.id DESC LIMIT 200',
+            [$org->id, $org->id, $org->id]
+        );
+        return response()->json($rows);
+    }
+
+    public function show(Request $request, string $oid): JsonResponse
+    {
+        $o = DB::selectOne('SELECT * FROM orders WHERE id=?', [(int) $oid]);
+        if (!$o || !OrderService::role($o, $request->attributes->get('org'))) {
+            throw new ApiError('order not found', 404);
+        }
+        return response()->json(OrderService::toArray((int) $oid));
+    }
+
+    public function status(Request $request, string $oid): JsonResponse
+    {
+        $new = Input::body($request)['status'] ?? null;
+        OrderService::changeStatus((int) $oid, $new, $request->attributes->get('org'));
+        return response()->json(OrderService::toArray((int) $oid));
+    }
+}

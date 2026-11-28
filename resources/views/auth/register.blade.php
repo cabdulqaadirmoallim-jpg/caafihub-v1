@@ -1,0 +1,83 @@
+@extends('layouts.base')
+@section('title', 'CaafiHub · Register')
+
+@section('body')
+<main class="auth" x-data="registerWizard()">
+  <div class="auth-side">
+    <a class="brand light" href="/"><span class="logo"><svg class="ico"><use href="#i-clinic"/></svg></span> CaafiHub</a>
+    <h2 x-text="$store.i.t('reg.side_title')"></h2>
+    <ul class="checks">
+      <li><svg class="ico"><use href="#i-shield"/></svg><span x-text="$store.i.t('reg.side_1')"></span></li>
+      <li><svg class="ico"><use href="#i-clock"/></svg><span x-text="$store.i.t('reg.side_2')"></span></li>
+      <li><svg class="ico"><use href="#i-lock"/></svg><span x-text="$store.i.t('reg.side_3')"></span></li>
+    </ul>
+  </div>
+
+  <div class="auth-card wide">
+    <div class="row between">
+      <h1 x-text="$store.i.t('reg.title')"></h1>
+      @include('partials.lang')
+    </div>
+
+    {{-- progress --}}
+    <ol class="steps" x-show="form.org_type" x-cloak>
+      <template x-for="n in lastStep" x-bind:key="n">
+        <li x-bind:class="{ done: n < step, current: n === step }"><span x-text="n < step ? '✓' : n"></span></li>
+      </template>
+    </ol>
+
+    {{-- step 1: account type --}}
+    <section x-show="step === 1" class="stack">
+      <p class="muted" x-text="$store.i.t('reg.pick')"></p>
+      <div class="grid cols-2">
+        <template x-for="o in options" x-bind:key="o.id">
+          <button type="button" class="choice" x-bind:class="{ picked: isPicked(o) }" x-on:click="pick(o.org_type, o.kind)">
+            <svg class="ico lg"><use x-bind:href="'#i-' + o.icon"/></svg>
+            <strong x-text="$store.i.t('land.' + o.id)"></strong>
+            <span class="muted small" x-text="$store.i.t('reg.d_' + o.id)"></span>
+          </button>
+        </template>
+      </div>
+    </section>
+
+    {{-- step 2 (business only): organization --}}
+    <section x-show="step === 2 && isBusiness" x-cloak class="stack">
+      <p class="chip"><svg class="ico"><use href="#i-shield"/></svg><span x-text="$store.i.t('reg.verify_note')"></span></p>
+      <label class="field"><span x-text="$store.i.t('f.org_name')"></span><input type="text" x-model="form.org_name" autocomplete="organization"></label>
+      <label class="field"><span x-text="$store.i.t('f.license')"></span><input type="text" x-model="form.license_no"><small class="muted" x-text="$store.i.t('f.license_help')"></small></label>
+    </section>
+
+    {{-- last step: your account --}}
+    <section x-show="step === accountStep && form.org_type" x-cloak class="stack">
+      <label class="field"><span x-text="isBusiness ? $store.i.t('f.contact_name') : $store.i.t('f.full_name')"></span><input type="text" x-model="form.name" autocomplete="name"></label>
+      <label class="field"><span x-text="$store.i.t('f.email')"></span><input type="email" x-model="form.email" autocomplete="email"></label>
+      <label class="field">
+        <span x-text="$store.i.t('f.password')"></span>
+        <div class="input-group">
+          <input x-bind:type="show ? 'text' : 'password'" x-model="form.password" autocomplete="new-password">
+          <button type="button" class="icon-btn" x-on:click="show = !show" x-bind:aria-label="$store.i.t('f.show_pw')"><svg class="ico"><use x-bind:href="show ? '#i-eyeoff' : '#i-eye'"/></svg></button>
+        </div>
+        <div class="meter" x-bind:data-score="strength.score"><i></i><i></i><i></i><i></i></div>
+        <small class="muted" x-text="$store.i.t('f.pw_help')"></small>
+      </label>
+      <label class="field"><span x-text="$store.i.t('f.password2')"></span><input x-bind:type="show ? 'text' : 'password'" x-model="form.password2" autocomplete="new-password"></label>
+    </section>
+
+    <p class="alert err" x-show="error" x-cloak x-text="error"></p>
+
+    <div class="row between" x-show="form.org_type" x-cloak>
+      <button type="button" class="btn ghost" x-on:click="back()" x-show="step > 1" x-text="$store.i.t('common.back')"></button>
+      <span x-show="step === 1"></span>
+      <button type="button" class="btn primary" x-show="step < lastStep && step > 1" x-on:click="next()" x-text="$store.i.t('common.next')"></button>
+      <button type="button" class="btn primary" x-show="step === lastStep && step > 1" x-on:click="submit()" x-bind:disabled="loading">
+        <span x-text="loading ? $store.i.t('common.loading') : $store.i.t('reg.submit')"></span>
+      </button>
+    </div>
+
+    <p class="center muted">
+      <span x-text="$store.i.t('reg.have')"></span>
+      <a href="/login" x-text="$store.i.t('login.title')"></a>
+    </p>
+  </div>
+</main>
+@endsection
