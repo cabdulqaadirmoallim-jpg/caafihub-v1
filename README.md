@@ -90,3 +90,8 @@ composer test                       # PHPUnit uses the caafihub_test DB (phpunit
 Without Docker, install PostgreSQL 14+ and create the two databases manually:
 `CREATE DATABASE caafihub; CREATE DATABASE caafihub_test;`
 The PHP `pdo_pgsql` extension is required.
+
+## JWT secret
+
+`firebase/php-jwt` 7.x (needed to avoid advisory PKSA-y2cr-5h3j-g3ys / CVE-2025-45769) rejects HS256 keys shorter than 32 bytes.
+Set `CAAFIHUB_SECRET` to a random string of 32+ characters (e.g. `openssl rand -hex 32`). If you reuse the Flask secret and it is shorter, login will fail until you replace it (existing Flask tokens then stop working; users just log in again).
