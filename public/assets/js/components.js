@@ -127,6 +127,22 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // ---------- customer storefront header: search box + cart badge (cart state is owned by shop()) ----------
+  Alpine.data('storeHead', function () {
+    return {
+      q: '', count: 0,
+      init() {
+        const self = this;
+        window.addEventListener('ch-cart', function (e) { self.count = e.detail.count; });
+      },
+      submit() {
+        window.dispatchEvent(new CustomEvent('ch-goto', { detail: 'shop' }));
+        window.dispatchEvent(new CustomEvent('ch-search', { detail: this.q.trim() }));
+      },
+      openCart() { window.dispatchEvent(new CustomEvent('ch-cart-open')); },
+    };
+  });
+
   // ---------- dashboard shell ----------
   Alpine.data('dash', function (home, tabsCsv) {
     const tabs = tabsCsv.split(',');
@@ -155,7 +171,16 @@ document.addEventListener('alpine:init', function () {
     return {
       q: '', loading: true, results: [], cartOpen: false, pay: 'cod', placing: false,
       lines: [], total: 0, count: 0, seller: '', problems: [],
+      quickTerms: ['Paracetamol', 'Ibuprofen', 'Vitamin C', 'Amoxicillin', 'ORS', 'Zinc'], // shortcuts into the search box, not a catalogue
       init() { this.sync(); this.search(); },
+      price(c) { return CH.moneyParts(c, CURRENCY); },
+      formIcon(l) { // product tile icon from the medicine form
+        const f = String(l.form || '').toLowerCase();
+        if (/syrup|suspension|liquid|solution|drop/.test(f)) return 'bottle';
+        if (/inject|ampoule|vial/.test(f)) return 'syringe';
+        if (/cream|ointment|gel|lotion/.test(f)) return 'tube';
+        return 'pill';
+      },
       get buyerType() { return app().org ? app().org.org_type : ''; },
       rxLocked(l) { return this.buyerType === 'customer' && !!l.requires_prescription; },
       async search() {
@@ -168,6 +193,7 @@ document.addEventListener('alpine:init', function () {
         this.count = cart.count();
         this.seller = cart.state().seller_name || '';
         this.problems = cart.issues(this.buyerType);
+        window.dispatchEvent(new CustomEvent('ch-cart', { detail: { count: this.count, total: this.total } }));
       },
       add(l) {
         let r = cart.add(l);
@@ -214,6 +240,12 @@ document.addEventListener('alpine:init', function () {
           const roleOk = self.filter === 'all' || (self.filter === 'buy' && r.my_role === 'buyer') || (self.filter === 'sell' && r.my_role === 'seller');
           return roleOk && (!self.status || r.status === self.status);
         });
+      },
+      get needsAction() { const self = this; return this.rows.filter(function (r) { return self.actions(r.status, r.my_role).length > 0; }).length; },
+      get counts() {
+        const c = { open: 0, delivered: 0 };
+        this.rows.forEach(function (r) { if (r.status === 'delivered') c.delivered++; else if (r.status !== 'cancelled') c.open++; });
+        return c;
       },
       actions(status, role) { return CH.actionsFor(status, role); },
       async open(id) {
@@ -287,6 +319,15 @@ document.addEventListener('alpine:init', function () {
       shelf(b) { return CH.shelfStatus(b.expiry_date, this.minShelf); },
       sellable(g) { const self = this; return g.batches.reduce(function (n, b) { return n + (self.shelf(b).state === 'ok' ? b.qty_on_hand : 0); }, 0); },
       onHand(g) { return g.batches.reduce(function (n, b) { return n + b.qty_on_hand; }, 0); },
+      get totals() {
+        const self = this;
+        const t = { onHand: 0, sellable: 0, near: 0, expired: 0 };
+        this.groups.forEach(function (g) {
+          t.onHand += self.onHand(g); t.sellable += self.sellable(g);
+          g.batches.forEach(function (b) { const st = self.shelf(b).state; if (st === 'near') t.near++; else if (st === 'expired') t.expired++; });
+        });
+        return t;
+      },
     };
   });
 

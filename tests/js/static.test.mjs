@@ -42,7 +42,7 @@ test('so and en dictionaries have identical keys and placeholders', () => {
 const ORG = ['customer', 'retailer', 'wholesaler', 'distributor', 'manufacturer'];
 const KINDS = ['customer', 'pharmacy', 'clinic', 'wholesaler', 'distributor', 'manufacturer'];
 const DYNAMIC = {
-  'type.': ORG, 'status.': ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'], 'role.': ['buyer', 'seller'],
+  'type.': ORG, 'status.': ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'], 'status.org_': ['pending', 'verified', 'suspended'], 'role.': ['buyer', 'seller'],
   'pay.': ['cod', 'mobile_money'], 'act.': ['confirmed', 'shipped', 'delivered', 'cancelled', 'verify', 'reinstate', 'reject', 'suspend'],
   'shelf.': ['ok', 'near', 'expired'], 'land.': KINDS, 'reg.d_': KINDS, 'cart.err_': ['one_seller', 'moq_gt_stock'],
   'cart.issue_': ['moq', 'stock', 'rx'], 'admin.': ['pending', 'verified', 'suspended'], 'err.': [],

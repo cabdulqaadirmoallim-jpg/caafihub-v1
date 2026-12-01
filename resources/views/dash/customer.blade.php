@@ -1,4 +1,4 @@
-@extends('layouts.dash', [
+@extends('layouts.store', [
   'role' => 'customer', 'home' => '/customer', 'chip' => 'customer',
   'tabs' => [
     ['id' => 'shop',   'icon' => 'search'],

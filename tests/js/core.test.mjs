@@ -199,3 +199,11 @@ test('login stores the token and returns /me', async () => {
   assert.equal(me.org.org_type, 'customer');
   assert.deepEqual(calls, [['POST', '/auth/login'], ['GET', '/me']]);
 });
+
+test('moneyParts splits a price into symbol, whole and cents (Amazon-style display)', async () => {
+  const { createRequire } = await import('node:module');
+  const CH2 = createRequire(import.meta.url)('../../public/assets/js/core.js');
+  assert.deepEqual(CH2.moneyParts(250, 'USD'), { sym: '$', whole: '2', frac: '50' });
+  assert.deepEqual(CH2.moneyParts(123456, 'USD'), { sym: '$', whole: '1,234', frac: '56' });
+  assert.deepEqual(CH2.moneyParts(5, 'USD'), { sym: '$', whole: '0', frac: '05' });
+});

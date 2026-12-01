@@ -2,14 +2,14 @@
 
 {{-- overview --}}
 <section x-show="tab === 'overview'" class="stack" x-data="adminHome()">
-  <div class="grid cols-4">
-    <button type="button" class="card stat-card warn-card" x-on:click="go('orgs')">
-      <small x-text="$store.i.t('admin.pending')"></small><b x-text="counts.pending"></b>
+  <div class="kpis">
+    <button type="button" class="kpi" x-bind:class="{ warn: counts.pending > 0 }" x-on:click="go('orgs')">
+      <span class="kpi-ico"><svg class="ico"><use href="#i-clock"/></svg></span><div><b x-text="counts.pending"></b><small x-text="$store.i.t('admin.pending')"></small></div>
     </button>
-    <div class="card stat-card"><small x-text="$store.i.t('admin.verified')"></small><b x-text="counts.verified"></b></div>
-    <div class="card stat-card"><small x-text="$store.i.t('admin.suspended')"></small><b x-text="counts.suspended"></b></div>
-    <button type="button" class="card stat-card" x-on:click="go('trade')">
-      <small x-text="$store.i.t('admin.trades_on')"></small><b x-text="enabledTrades + ' / ' + trade.length"></b>
+    <div class="kpi ok"><span class="kpi-ico"><svg class="ico"><use href="#i-badge"/></svg></span><div><b x-text="counts.verified"></b><small x-text="$store.i.t('admin.verified')"></small></div></div>
+    <div class="kpi" x-bind:class="{ bad: counts.suspended > 0 }"><span class="kpi-ico"><svg class="ico"><use href="#i-lock"/></svg></span><div><b x-text="counts.suspended"></b><small x-text="$store.i.t('admin.suspended')"></small></div></div>
+    <button type="button" class="kpi" x-on:click="go('trade')">
+      <span class="kpi-ico"><svg class="ico"><use href="#i-sliders"/></svg></span><div><b x-text="enabledTrades + ' / ' + trade.length"></b><small x-text="$store.i.t('admin.trades_on')"></small></div>
     </button>
   </div>
 
@@ -19,6 +19,7 @@
     <ul class="rows">
       <template x-for="o in pending" x-bind:key="o.id">
         <li>
+          <span class="avatar" x-text="o.name.slice(0, 1).toUpperCase()"></span>
           <div class="grow">
             <strong x-text="o.name"></strong>
             <span class="badge" x-text="$store.i.t('type.' + o.org_type)"></span>
@@ -50,7 +51,7 @@
       <tbody>
         <template x-for="o in rows" x-bind:key="o.id">
           <tr>
-            <td><strong x-text="o.name"></strong></td>
+            <td><div class="row"><span class="avatar" x-text="o.name.slice(0, 1).toUpperCase()"></span><strong x-text="o.name"></strong></div></td>
             <td>
               <span class="badge" x-text="$store.i.t('type.' + o.org_type)"></span>
               <span class="badge" x-show="o.business_kind === 'clinic'" x-text="$store.i.t('land.clinic')"></span>

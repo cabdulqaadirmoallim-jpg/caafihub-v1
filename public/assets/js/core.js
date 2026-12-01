@@ -139,6 +139,16 @@
     const v = (Number(cents) || 0) / 100;
     try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).format(v); } catch (e) { return v.toFixed(2); }
   }
+  // Amazon-style price: { sym: '$', whole: '2', frac: '50' } so the UI can print the cents small and raised.
+  function moneyParts(cents, currency) {
+    const v = (Number(cents) || 0) / 100;
+    try {
+      const parts = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).formatToParts(v);
+      const pick = function (type) { const f = parts.filter(function (x) { return x.type === type; }); return f.length ? f[0].value : ''; };
+      const whole = parts.filter(function (x) { return x.type === 'integer' || x.type === 'group'; }).map(function (x) { return x.value; }).join('');
+      return { sym: pick('currency'), whole: whole, frac: pick('fraction') || '00' };
+    } catch (e) { const f = v.toFixed(2).split('.'); return { sym: '', whole: f[0], frac: f[1] }; }
+  }
   // "12.5" / "12,50" -> 1250 ; invalid -> null (no float maths: avoids 0.1+0.2 style errors)
   function toCents(input) {
     const s = String(input === undefined || input === null ? '' : input).trim().replace(',', '.');
@@ -294,7 +304,7 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, homeFor: homeFor,
-    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, shelfStatus: shelfStatus,
+    money: money, moneyParts: moneyParts, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
   };
