@@ -5,6 +5,7 @@
  *   .app    = business workspace (dark sidebar, page header, KPI strip) for pharmacy / clinic / wholesaler / admin
  * Role colour comes from body[data-role] (--accent, --accent-soft, --accent-bright).
  */
+@font-face { font-family: "Inter Variable"; src: url("/assets/vendor/fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
   --ink: #0f2a2e; --ink-2: #17393e; --ink-3: #24494f;
   --brand: #0b7a6b; --brand-d: #08594f; --brand-soft: #e2f2ee;
@@ -15,7 +16,7 @@
   --radius: 14px; --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(15, 42, 46, .06), 0 4px 14px rgba(15, 42, 46, .05);
   --shadow-lg: 0 12px 36px rgba(15, 42, 46, .18);
-  --font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 body[data-role="retailer"]   { --accent: #2358d6; --accent-d: #1a43a6; --accent-soft: #e5edff; --accent-bright: #7fa8ff; }
 body[data-role="clinic"]     { --accent: #6d3fd1; --accent-d: #5530a6; --accent-soft: #eee8fd; --accent-bright: #b79cff; }
@@ -24,7 +25,7 @@ body[data-role="admin"]      { --accent: #3b4a5f; --accent-d: #27323f; --accent-
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 120px; }
-body { margin: 0; font: 15px/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; font-feature-settings: "cv08", "calt"; /* serif capital I: Somali words like Iibso must not read as lowercase l */ }
 h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -.01em; }
 h1 { font-size: 1.55rem; font-weight: 800; } h2 { font-size: 1.2rem; font-weight: 700; } h3 { font-size: 1rem; font-weight: 700; }
 p { margin: 0; }
@@ -161,6 +162,7 @@ button.kpi { cursor: pointer; } button.kpi:hover { border-color: var(--accent); 
 .s-search button { flex: none; width: 62px; border: 0; background: var(--sun); color: var(--on-sun); display: grid; place-items: center; cursor: pointer; font-size: 1.2rem; }
 .s-search button:hover { background: #ffd35e; }
 .s-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.s-head .btn.ghost { color: #e4efed; } .s-head .btn.ghost:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .s-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: #e4efed; font-weight: 700; font-size: .9rem; cursor: pointer; text-decoration: none; }
 .s-link:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .s-link small { display: block; font-size: .72rem; font-weight: 600; color: #93aaa6; line-height: 1.1; }

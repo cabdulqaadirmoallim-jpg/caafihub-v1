@@ -149,3 +149,14 @@ test('customer UI cannot reach seller features', () => {
   const c = read(join(root, 'resources/views/dash/clinic.blade.php'));
   assert.ok(!c.includes('partials.inventory'));
 });
+
+test('the UI loads nothing from third-party hosts (self-hosted Alpine + font, CSP-friendly)', () => {
+  for (const f of views) {
+    const s = read(f).replace(/\{\{--[\s\S]*?--\}\}/g, '');
+    assert.ok(!/<(?:script|link)[^>]+(?:src|href)=["']https?:\/\//i.test(s), `external script/stylesheet in ${f}`);
+  }
+  const css = read(join(root, 'public/assets/css/app.css'));
+  assert.ok(!/url\(\s*["']?https?:/i.test(css) && !/@import/i.test(css), 'external URL in app.css');
+  const base = read(join(root, 'resources/views/layouts/base.blade.php'));
+  assert.ok(base.includes('/assets/vendor/alpine-3.14.8.min.js'));
+});

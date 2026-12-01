@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthJwt;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiError;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['auth.jwt' => AuthJwt::class]);
+        $middleware->append(SecurityHeaders::class); // CSP + nosniff on every response (pages and API)
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReport(ApiError::class);
