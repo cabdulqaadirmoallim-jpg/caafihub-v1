@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\ApiError;
+use App\Support\AuditLog;
 use App\Support\Input;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -14,9 +15,9 @@ class MedicineController extends Controller
     public function index(Request $request): JsonResponse
     {
         // SQLite LIKE is case-insensitive and name-ordering is binary -> ILIKE + COLLATE "C" keep parity.
-        $q = '%' . Input::query($request, 'q') . '%';
+        $q = Input::likeContains(Input::query($request, 'q'));
         $rows = DB::select(
-            'SELECT * FROM medicines WHERE name ILIKE ? OR generic_name ILIKE ? '
+            "SELECT * FROM medicines WHERE name ILIKE ? ESCAPE '\\' OR generic_name ILIKE ? ESCAPE '\\' "
             . 'ORDER BY name COLLATE "C" LIMIT 100',
             [$q, $q]
         );
@@ -38,7 +39,12 @@ class MedicineController extends Controller
             'requires_prescription' => Input::truthy($d['requires_prescription'] ?? null) ? 1 : 0,
         ];
         try {
-            $id = DB::transaction(fn () => DB::table('medicines')->insertGetId($row));
+            $admin = $request->attributes->get('user');
+            $id = DB::transaction(function () use ($row, $admin) {
+                $id = DB::table('medicines')->insertGetId($row);
+                AuditLog::record($admin, 'medicine.create', 'medicine', (string) $id, $row);
+                return $id;
+            });
         } catch (UniqueConstraintViolationException) {
             throw new ApiError('medicine already exists', 409);
         }

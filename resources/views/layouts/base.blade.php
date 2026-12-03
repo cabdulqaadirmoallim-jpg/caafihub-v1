@@ -12,7 +12,7 @@
   <script src="/assets/js/i18n.js" defer></script>
   <script src="/assets/js/core.js" defer></script>
   <script src="/assets/js/components.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js" defer></script>
+  <script src="/assets/vendor/alpine-3.14.8.min.js" defer></script>
   <style>[x-cloak]{display:none !important}</style>
 </head>
 <body data-role="@yield('role', 'public')">

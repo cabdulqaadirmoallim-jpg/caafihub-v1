@@ -29,11 +29,11 @@ final class OrderService
     private const DEADLOCK_RETRIES = 3;
 
     /** @param array<int,int> $want listing_id => qty */
-    public static function place(object $buyer, array $want, string $pay): int
+    public static function place(object $buyer, array $want, string $pay, string $address, string $phone): int
     {
         $cutoff = Trade::shelfCutoff();
 
-        return DB::transaction(function () use ($buyer, $want, $pay, $cutoff) {
+        return DB::transaction(function () use ($buyer, $want, $pay, $cutoff, $address, $phone) {
             $ids = array_keys($want);
             $marks = implode(',', array_fill(0, count($ids), '?'));
             $rows = DB::select(
@@ -101,6 +101,8 @@ final class OrderService
                 'seller_org_id'  => $sellerId,
                 'payment_method' => $pay,
                 'total_cents'    => $total,
+                'delivery_address' => $address,
+                'delivery_phone'   => $phone,
             ]);
             foreach ($lines as [$lid, $bid, $qty, $price]) {
                 DB::table('order_items')->insert([

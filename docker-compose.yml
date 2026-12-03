@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: caafihub
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # local machine only; never expose the dev database on the network
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro

@@ -180,7 +180,7 @@ class SecurityTest extends TestCase
             ->assertStatus(404);
         $this->assertSame(50, $this->onHand($lid));
 
-        $oid = $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
+        $oid = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
         $this->getJson("/orders/$oid", $other)->assertStatus(404);
         $this->postJson("/orders/$oid/status", ['status' => 'cancelled'], $other)->assertStatus(404);
         $this->postJson("/orders/$oid/status", ['status' => 'confirmed'], $wh2)->assertStatus(404);
@@ -207,20 +207,20 @@ class SecurityTest extends TestCase
         $rt = $this->org('retailer', 'r@x.so');
         $lid = $this->listing($wh, 10);
 
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 11]]], $rt)->assertStatus(409);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 11]]], $rt)->assertStatus(409);
         $this->assertSame(10, $this->onHand($lid));
         $this->assertSame(0, DB::table('orders')->count());
 
         // multi-line order where the second line fails -> nothing is deducted (atomic)
         $med2 = $this->postJson('/medicines', ['name' => 'Ibuprofen', 'strength' => '200mg', 'form' => 'tablet', 'requires_prescription' => false], $this->admin)->json('id');
         $lid2 = $this->listing($wh, 1, 1, $med2);
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 5], ['listing_id' => $lid2, 'qty' => 2]]], $rt)->assertStatus(409);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5], ['listing_id' => $lid2, 'qty' => 2]]], $rt)->assertStatus(409);
         $this->assertSame(10, $this->onHand($lid));
         $this->assertSame(0, DB::table('orders')->count());
 
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 10]]], $rt)->assertStatus(201);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 10]]], $rt)->assertStatus(201);
         $this->assertSame(0, $this->onHand($lid));
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(409);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(409);
     }
 
     public function test_invalid_quantities_and_payloads_are_rejected(): void
@@ -230,11 +230,11 @@ class SecurityTest extends TestCase
         $lid = $this->listing($wh, 10, 2);
 
         foreach ([0, -5, 'x', true, null] as $q) {
-            $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => $q]]], $rt)->assertStatus(400);
+            $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => $q]]], $rt)->assertStatus(400);
         }
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(400); // below MOQ
-        $this->postJson('/orders', ['items' => 'nope'], $rt)->assertStatus(400);
-        $this->postJson('/orders', [], $rt)->assertStatus(400);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(400); // below MOQ
+        $this->postJson('/orders', self::DELIVERY + ['items' => 'nope'], $rt)->assertStatus(400);
+        $this->postJson('/orders', self::DELIVERY + [], $rt)->assertStatus(400);
         $this->assertSame(10, $this->onHand($lid));
         $this->postJson('/listings', ['medicine_id' => $this->med, 'unit_price_cents' => -1], $wh)->assertStatus(400);
         $this->postJson('/listings', ['medicine_id' => $this->med, 'unit_price_cents' => 5, 'min_order_qty' => 0], $wh)->assertStatus(400);
@@ -247,7 +247,7 @@ class SecurityTest extends TestCase
         $rt = $this->org('retailer', 'r@x.so');
         $lid = $this->postJson('/listings', ['medicine_id' => $this->med, 'unit_price_cents' => 100], $wh)->json('id');
         $this->postJson("/listings/$lid/batches", ['batch_no' => 'OLD', 'expiry_date' => now()->addDays(10)->toDateString(), 'qty' => 50], $wh)->assertStatus(201);
-        $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(409);
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->assertStatus(409);
         $this->assertSame(50, $this->onHand($lid));
     }
 
@@ -259,7 +259,7 @@ class SecurityTest extends TestCase
         $rt = $this->org('retailer', 'r@x.so');
         $lid = $this->listing($wh, 20);
 
-        $oid = $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 8]]], $rt)->json('id');
+        $oid = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 8]]], $rt)->json('id');
         $this->assertSame(12, $this->onHand($lid));
         $this->postJson("/orders/$oid/status", ['status' => 'cancelled'], $rt)->assertStatus(200);
         $this->assertSame(20, $this->onHand($lid));
@@ -270,12 +270,12 @@ class SecurityTest extends TestCase
         $this->assertSame(20, $this->onHand($lid));
 
         // seller may cancel a confirmed order; nobody may cancel once shipped
-        $o2 = $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
+        $o2 = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
         $this->postJson("/orders/$o2/status", ['status' => 'confirmed'], $wh)->assertStatus(200);
         $this->postJson("/orders/$o2/status", ['status' => 'cancelled'], $wh)->assertStatus(200);
         $this->assertSame(20, $this->onHand($lid));
 
-        $o3 = $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
+        $o3 = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]], $rt)->json('id');
         $this->postJson("/orders/$o3/status", ['status' => 'confirmed'], $wh)->assertStatus(200);
         $this->postJson("/orders/$o3/status", ['status' => 'shipped'], $wh)->assertStatus(200);
         $this->postJson("/orders/$o3/status", ['status' => 'cancelled'], $rt)->assertStatus(409);
@@ -288,7 +288,7 @@ class SecurityTest extends TestCase
         $wh = $this->org('wholesaler', 'w@x.so');
         $rt = $this->org('retailer', 'r@x.so');
         $lid = $this->listing($wh, 20);
-        $oid = $this->postJson('/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->json('id');
+        $oid = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]], $rt)->json('id');
 
         $this->postJson("/orders/$oid/status", ['status' => 'shipped'], $wh)->assertStatus(409);   // skip
         $this->postJson("/orders/$oid/status", ['status' => 'delivered'], $rt)->assertStatus(409);  // skip

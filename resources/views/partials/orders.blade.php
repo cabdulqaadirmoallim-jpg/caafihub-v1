@@ -62,6 +62,8 @@
             <div><dt x-text="$store.i.t('orders.buyer')"></dt><dd x-text="detail.buyer_name"></dd></div>
             <div><dt x-text="$store.i.t('orders.seller')"></dt><dd x-text="detail.seller_name"></dd></div>
             <div><dt x-text="$store.i.t('cart.pay')"></dt><dd x-text="$store.i.t('pay.' + detail.payment_method)"></dd></div>
+            <div x-show="detail.delivery_address"><dt x-text="$store.i.t('cart.address')"></dt><dd x-text="detail.delivery_address"></dd></div>
+            <div x-show="detail.delivery_phone"><dt x-text="$store.i.t('cart.phone')"></dt><dd><a x-bind:href="'tel:' + (detail.delivery_phone || '').replace(/[ -]/g, '')" x-text="detail.delivery_phone"></a></dd></div>
             <div><dt x-text="$store.i.t('orders.placed_at')"></dt><dd x-text="detail.created_at"></dd></div>
           </dl>
 

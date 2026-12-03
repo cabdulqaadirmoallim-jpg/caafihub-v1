@@ -62,7 +62,7 @@ class RoleIntegrationTest extends TestCase
         $wl = $this->postJson('/listings', ['medicine_id' => $medId, 'unit_price_cents' => 50, 'min_order_qty' => 10], $wh)
             ->assertStatus(201)->json('id');
         $this->postJson("/listings/$wl/batches", ['batch_no' => 'W1', 'expiry_date' => $exp, 'qty' => 200], $wh)->assertStatus(201);
-        $o1 = $this->postJson('/orders', ['items' => [['listing_id' => $wl, 'qty' => 100]]], $cl)->assertStatus(201)->json('id');
+        $o1 = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $wl, 'qty' => 100]]], $cl)->assertStatus(201)->json('id');
         $this->postJson("/orders/$o1/status", ['status' => 'confirmed'], $wh)->assertStatus(200);
         $this->postJson("/orders/$o1/status", ['status' => 'shipped'], $wh)->assertStatus(200);
         $this->postJson("/orders/$o1/status", ['status' => 'delivered'], $cl)->assertStatus(200);
@@ -71,8 +71,8 @@ class RoleIntegrationTest extends TestCase
         $cl_l = $this->postJson('/listings', ['medicine_id' => $medId, 'unit_price_cents' => 80, 'min_order_qty' => 1], $cl)
             ->assertStatus(201)->json('id');
         $this->postJson("/listings/$cl_l/batches", ['batch_no' => 'C1', 'expiry_date' => $exp, 'qty' => 100], $cl)->assertStatus(201);
-        $this->postJson('/orders', ['items' => [['listing_id' => $wl, 'qty' => 10]]], $cust)->assertStatus(403);
-        $o2 = $this->postJson('/orders', ['items' => [['listing_id' => $cl_l, 'qty' => 3]]], $cust)
+        $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $wl, 'qty' => 10]]], $cust)->assertStatus(403);
+        $o2 = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $cl_l, 'qty' => 3]]], $cust)
             ->assertStatus(201)->json('id');
         $this->postJson("/orders/$o2/status", ['status' => 'confirmed'], $cl)->assertStatus(200);
 

@@ -76,6 +76,19 @@
       </template>
 
       <fieldset class="pay">
+        <legend x-text="$store.i.t('cart.delivery')"></legend>
+        <label class="field">
+          <span x-text="$store.i.t('cart.address')"></span>
+          <textarea class="input" rows="2" maxlength="300" x-model="address" x-bind:placeholder="$store.i.t('cart.address_ph')" autocomplete="street-address"></textarea>
+        </label>
+        <label class="field">
+          <span x-text="$store.i.t('cart.phone')"></span>
+          <input class="input" type="tel" inputmode="tel" maxlength="24" x-model="phone" placeholder="+252 61 234 5678" autocomplete="tel">
+        </label>
+        <small class="muted" x-show="!deliveryReady" x-text="$store.i.t('cart.need_delivery')"></small>
+      </fieldset>
+
+      <fieldset class="pay">
         <legend x-text="$store.i.t('cart.pay')"></legend>
         <label class="radio"><input type="radio" value="cod" x-model="pay"><span x-text="$store.i.t('pay.cod')"></span></label>
         <label class="radio"><input type="radio" value="mobile_money" x-model="pay"><span x-text="$store.i.t('pay.mobile_money')"></span></label>
@@ -86,7 +99,7 @@
         <span x-text="$store.i.t('cart.total')"></span>
         <strong class="price lg" x-text="$store.i.money(total)"></strong>
       </footer>
-      <button type="button" class="btn primary lg block" x-on:click="checkout()" x-bind:disabled="placing || problems.length > 0 || lines.length === 0">
+      <button type="button" class="btn primary lg block" x-on:click="checkout()" x-bind:disabled="placing || problems.length > 0 || lines.length === 0 || !deliveryReady">
         <span x-text="placing ? $store.i.t('common.loading') : $store.i.t('cart.place')"></span>
       </button>
     </aside>

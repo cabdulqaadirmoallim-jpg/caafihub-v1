@@ -94,7 +94,10 @@
   const Auth = {
     token: function () { return sget('ch.token'); },
     setToken: function (tok) { sset('ch.token', tok); },
-    clear: function () { sdel('ch.token'); try { env.cartStorage.removeItem('ch.cart'); } catch (e) { /* ignore */ } },
+    clear: function () {
+      sdel('ch.token');
+      try { env.cartStorage.removeItem('ch.cart'); env.cartStorage.removeItem('ch.delivery'); } catch (e) { /* ignore */ }
+    },
   };
 
   async function api(method, path, body) {
@@ -156,6 +159,15 @@
     return { score: score, ok: pw.length >= 8 }; // the server only requires 8+ characters
   }
   function isEmail(s) { return /^[^\s@]+@[^\s@]+$/.test(String(s || '').trim()); }
+
+  // Delivery details, mirroring OrderController::store: address 5-300 chars; phone = digits with an optional
+  // leading + and single spaces/dashes between digits, 7-15 digits in total.
+  function deliveryOk(address, phone) {
+    const a = String(address || '').trim();
+    const p = String(phone || '').trim();
+    const digits = p.replace(/\D/g, '').length;
+    return a.length >= 5 && a.length <= 300 && /^\+?\d+(?:[ -]\d+)*$/.test(p) && digits >= 7 && digits <= 15;
+  }
 
   function dayNumber(iso) { const p = String(iso).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
   // Batch shelf state, mirroring the server: sellable only if expiry >= today + min_shelf_days.
@@ -231,10 +243,13 @@
         });
         return out;
       },
-      payload: function (paymentMethod) {
+      payload: function (paymentMethod, delivery) {
+        const d = delivery || {};
         return {
           items: state.lines.map(function (l) { return { listing_id: l.listing_id, qty: l.qty }; }),
           payment_method: paymentMethod,
+          delivery_address: String(d.address || '').trim(),
+          delivery_phone: String(d.phone || '').trim(),
         };
       },
     };
@@ -294,7 +309,7 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, homeFor: homeFor,
-    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, shelfStatus: shelfStatus,
+    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
   };

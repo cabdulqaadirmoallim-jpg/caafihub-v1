@@ -106,7 +106,7 @@ class FlowTest extends TestCase
         $this->assertCount(1, $found);
         $this->assertSame(160, $found[0]['available']);
 
-        $r = $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 100]]]);
+        $r = $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 100]]]);
         $r->assertStatus(201);
         $order = $r->json();
         $this->assertSame(5000, $order['total_cents']);
@@ -142,13 +142,13 @@ class FlowTest extends TestCase
         $lid = $this->stock($dist, $m['para'], 100, 1, [['B1', $this->days(300), 500]]);
 
         $this->assertSame([], $this->aget($wh, '/listings')->json()); // not even visible
-        $this->apost($wh, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(403);
+        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(403);
 
         // Architecture check: V2 is a data change, not a code change
         $this->apost($this->admin, '/admin/trade-relationships',
             ['seller_type' => 'distributor', 'buyer_type' => 'wholesaler', 'enabled' => true])->assertStatus(200);
         $this->assertCount(1, $this->aget($wh, '/listings')->json());
-        $this->apost($wh, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(201);
+        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(201);
     }
 
     public function test_wholesaler_cannot_sell_to_customer_and_customer_cannot_list(): void
@@ -157,7 +157,7 @@ class FlowTest extends TestCase
         $wh = $this->makeOrg('wholesaler', 'WH Three');
         $cust = $this->makeOrg('customer', 'Ali');
         $lid = $this->stock($wh, $m['para'], 100, 1, [['B1', $this->days(300), 50]]);
-        $this->apost($cust, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]])->assertStatus(403);
+        $this->apost($cust, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]])->assertStatus(403);
         $this->apost($cust, '/listings', ['medicine_id' => $m['para'], 'unit_price_cents' => 5])->assertStatus(403);
     }
 
@@ -168,8 +168,8 @@ class FlowTest extends TestCase
         $cust = $this->makeOrg('customer', 'Hodan');
         $otc = $this->stock($rt, $m['para'], 100, 1, [['B1', $this->days(300), 20]]);
         $rx = $this->stock($rt, $m['amox'], 100, 1, [['B2', $this->days(300), 20]]);
-        $this->apost($cust, '/orders', ['items' => [['listing_id' => $otc, 'qty' => 2]]])->assertStatus(201);
-        $r = $this->apost($cust, '/orders', ['items' => [['listing_id' => $rx, 'qty' => 1]]]);
+        $this->apost($cust, '/orders', self::DELIVERY + ['items' => [['listing_id' => $otc, 'qty' => 2]]])->assertStatus(201);
+        $r = $this->apost($cust, '/orders', self::DELIVERY + ['items' => [['listing_id' => $rx, 'qty' => 1]]]);
         $r->assertStatus(403);
         $this->assertStringContainsString('prescription', $r->json('error'));
     }
@@ -182,7 +182,7 @@ class FlowTest extends TestCase
         $lid = $this->stock($wh, $m['para'], 100, 1, [['NEAR', $this->days(10), 1000], ['OK', $this->days(200), 5]]);
         // near-expiry batch (<30 days) is not sellable; only 5 are available
         $this->assertSame(5, $this->aget($rt, '/listings')->json()[0]['available']);
-        $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 6]]])->assertStatus(409);
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 6]]])->assertStatus(409);
         $inv = $this->aget($wh, '/my/inventory')->json();
         $byBatch = array_column($inv, 'qty_on_hand', 'batch_no');
         ksort($byBatch);
@@ -197,8 +197,8 @@ class FlowTest extends TestCase
         $wh = $this->makeOrg('wholesaler', 'WH Five');
         $rt = $this->makeOrg('retailer', 'Pharma Four');
         $lid = $this->stock($wh, $m['para'], 100, 10, [['B1', $this->days(200), 50]]);
-        $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(400);
-        $oid = $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 30]]])->json('id');
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(400);
+        $oid = $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 30]]])->json('id');
         $this->assertSame(20, $this->aget($wh, '/my/inventory')->json()[0]['qty_on_hand']);
         $this->apost($wh, "/orders/$oid/status", ['status' => 'cancelled'])->assertStatus(200);
         $this->assertSame(50, $this->aget($wh, '/my/inventory')->json()[0]['qty_on_hand']);
@@ -211,12 +211,12 @@ class FlowTest extends TestCase
         $rt = $this->makeOrg('retailer', 'Pharma Five');
         $other = $this->makeOrg('retailer', 'Pharma Six');
         $lid = $this->stock($wh, $m['para'], 100, 1, [['B1', $this->days(200), 50]]);
-        $oid = $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 1]]])->json('id');
+        $oid = $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]])->json('id');
         $this->aget($other, "/orders/$oid")->assertStatus(404);
         $this->aget($rt, "/orders/$oid")->assertStatus(200);
-        $this->apost($rt, '/orders', ['items' => [['listing_id' => $lid, 'qty' => 'x']]])->assertStatus(400);
-        $this->apost($rt, '/orders', ['items' => []])->assertStatus(400);
-        $this->apost($rt, '/orders', ['items' => [['listing_id' => 9999, 'qty' => 1]]])->assertStatus(404);
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 'x']]])->assertStatus(400);
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => []])->assertStatus(400);
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => 9999, 'qty' => 1]]])->assertStatus(404);
         $this->getJson('/orders')->assertStatus(401);
     }
 

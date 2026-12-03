@@ -99,4 +99,10 @@ final class Input
         $v = $request->query($key, $default);
         return is_string($v) ? self::strip($v) : $default;
     }
+
+    /** ILIKE pattern for a substring search: % _ and \ in the user's text are matched literally. */
+    public static function likeContains(string $q): string
+    {
+        return '%' . addcslashes($q, '%_\\') . '%';
+    }
 }

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Route;
 // Same URLs as the Flask API (no /api prefix — see bootstrap/app.php).
 
 // auth
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
 
 // public helper for the sign-up UI
@@ -42,4 +42,5 @@ Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
     Route::post('/orgs/{oid}/status', [AdminController::class, 'setOrgStatus'])->whereNumber('oid');
     Route::get('/trade-relationships', [AdminController::class, 'trade']);
     Route::post('/trade-relationships', [AdminController::class, 'setTrade']);
+    Route::get('/audit-log', [AdminController::class, 'auditLog']);
 });
