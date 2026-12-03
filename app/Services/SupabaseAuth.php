@@ -94,6 +94,9 @@ final class SupabaseAuth
             }
             $claims = JWT::decode($jwt, self::keys(true));
         }
+        if (!isset($claims->exp) || !is_int($claims->exp) || $claims->exp <= time()) {
+            throw new UnexpectedValueException('bad exp');
+        }
         if (($claims->iss ?? null) !== self::url('')) {
             throw new UnexpectedValueException('bad iss');
         }
