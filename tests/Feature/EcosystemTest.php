@@ -155,6 +155,8 @@ class EcosystemTest extends TestCase
         $this->postJson("/orders/{$o1['id']}/paid", [], $w['h'])->assertStatus(200)->assertJsonPath('id', $o1['id']);
         $this->assertNotNull($this->getJson("/orders/{$o1['id']}", $p['h'])->json('paid_at'));
         $this->postJson("/orders/{$o1['id']}/paid", [], $w['h'])->assertStatus(409)->assertJsonPath('error', 'order is already paid');
+        $this->postJson("/orders/{$o1['id']}/status", ['status' => 'cancelled'], $p['h'])->assertStatus(409)
+            ->assertJsonPath('error', 'a paid order cannot be cancelled');
         $this->assertSame(2000, $this->getJson('/credit', $p['h'])->json('received.0.owed_cents'));
 
         // a cancelled credit order frees the credit and cannot be marked paid

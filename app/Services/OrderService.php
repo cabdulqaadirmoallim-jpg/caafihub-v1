@@ -177,6 +177,9 @@ final class OrderService
             if ($allowed !== 'either' && $allowed !== $role) {
                 throw new ApiError("only the $allowed can do this", 403);
             }
+            if ($new === 'cancelled' && DB::selectOne('SELECT paid_at FROM orders WHERE id=?', [$oid])->paid_at !== null) {
+                throw new ApiError('a paid order cannot be cancelled', 409); // money changed hands: settle outside the app
+            }
             DB::update('UPDATE orders SET status=? WHERE id=?', [$new, $oid]);
             self::event($oid, $new, $org->id);
             if ($new === 'cancelled') { // put stock back
