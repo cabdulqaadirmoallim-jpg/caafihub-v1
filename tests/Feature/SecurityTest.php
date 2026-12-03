@@ -347,4 +347,19 @@ class SecurityTest extends TestCase
         $this->assertSame('pgsql', DB::connection()->getDriverName());
         $this->assertSame(1, (int) DB::selectOne('SELECT 1 AS ok')->ok);
     }
+    public function test_login_is_rate_limited_after_five_attempts(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/auth/login', [
+                'email' => 'unknown@x.so',
+                'password' => 'incorrect-password',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/auth/login', [
+            'email' => 'unknown@x.so',
+            'password' => 'incorrect-password',
+        ])->assertStatus(429);
+    }
+
 }
