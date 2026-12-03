@@ -79,23 +79,32 @@ class SecurityTest extends TestCase
 
     public function test_forged_expired_and_alg_none_tokens_are_rejected(): void
     {
-        $uid = (string) DB::table('users')->where('email', 'admin@x.so')->value('id');
-        $secret = config('caafihub.secret');
+        $sid = DB::table('users')->where('email', 'admin@x.so')->value('supabase_uid');
+        $this->assertNotNull($sid);
+        $this->getJson('/me', ['Authorization' => 'Bearer ' . $this->supabase->token($sid)])->assertStatus(200);
 
-        $wrongKey = JWT::encode(['sub' => $uid, 'exp' => time() + 600], 'another-secret-of-32-bytes-minimum!!', 'HS256');
-        $expired  = JWT::encode(['sub' => $uid, 'exp' => time() - 10], $secret, 'HS256');
-        $badSub   = JWT::encode(['sub' => 'abc', 'exp' => time() + 600], $secret, 'HS256');
-        $noSub    = JWT::encode(['exp' => time() + 600], $secret, 'HS256');
-        $none     = rtrim(strtr(base64_encode('{"alg":"none","typ":"JWT"}'), '+/', '-_'), '=') . '.'
-                  . rtrim(strtr(base64_encode('{"sub":"' . $uid . '"}'), '+/', '-_'), '=') . '.';
-        $ghost    = JWT::encode(['sub' => '999999', 'exp' => time() + 600], $secret, 'HS256');
-
-        foreach ([$wrongKey, $expired, $badSub, $noSub, $none, $ghost] as $t) {
-            $this->getJson('/me', ['Authorization' => "Bearer $t"])->assertStatus(401);
+        $b64 = fn (string $json) => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+        $tokens = [
+            'unknown signing key' => $this->supabase->token($sid, [], 'attacker-kid'), // key not in the JWKS
+            'expired'             => $this->supabase->token($sid, ['exp' => time() - 10]),
+            'wrong issuer'        => $this->supabase->token($sid, ['iss' => 'https://evil.test/auth/v1']),
+            'wrong audience'      => $this->supabase->token($sid, ['aud' => 'anon']),
+            'no audience'         => $this->supabase->token($sid, ['aud' => null]),
+            'bad sub'             => $this->supabase->token('abc'),
+            'no sub'              => $this->supabase->token($sid, ['sub' => null]),
+            'unlinked user'       => $this->supabase->token('00000000-0000-4000-8000-000000000000'),
+            'old HS256 token'     => JWT::encode(['sub' => '1', 'exp' => time() + 600], 'test-secret-test-secret-test-secret-test-secret', 'HS256'),
+            'HS256 with anon key' => JWT::encode(['sub' => $sid, 'iss' => 'https://supabase.test/auth/v1', 'aud' => 'authenticated', 'exp' => time() + 600], 'test-anon-key-padding-to-32-bytes!!', 'HS256', 'test-kid-1'),
+            'alg none'            => $b64('{"alg":"none","typ":"JWT","kid":"test-kid-1"}') . '.'
+                                   . $b64('{"sub":"' . $sid . '","iss":"https://supabase.test/auth/v1","aud":"authenticated","exp":' . (time() + 600) . '}') . '.',
+        ];
+        foreach ($tokens as $why => $t) {
+            $this->getJson('/me', ['Authorization' => "Bearer $t"])->assertStatus(401)
+                ->assertJsonPath('error', 'Invalid or expired token');
         }
         // tampering with a valid token's payload breaks the signature
-        $valid = explode('.', substr($this->admin['Authorization'], 7));
-        $valid[1] = rtrim(strtr(base64_encode('{"sub":"1","exp":' . (time() + 999999) . '}'), '+/', '-_'), '=');
+        $valid = explode('.', $this->supabase->token($sid));
+        $valid[1] = $b64('{"sub":"' . $sid . '","iss":"https://supabase.test/auth/v1","aud":"authenticated","exp":' . (time() + 999999) . '}');
         $this->getJson('/me', ['Authorization' => 'Bearer ' . implode('.', $valid)])->assertStatus(401);
     }
 
@@ -111,14 +120,15 @@ class SecurityTest extends TestCase
         $this->postJson('/auth/login', ['email' => ['x'], 'password' => ['y']])->assertStatus(401); // wrong types are refused, never a 500
     }
 
-    public function test_passwords_are_hashed_and_never_returned(): void
+    public function test_passwords_live_in_supabase_never_in_our_database_or_responses(): void
     {
         $this->org('customer', 'h@x.so');
-        $hash = DB::table('users')->where('email', 'h@x.so')->value('password_hash');
-        $this->assertNotSame(self::PW, $hash);
-        $this->assertTrue(Hash::check(self::PW, $hash));
+        $row = DB::table('users')->where('email', 'h@x.so')->first();
+        $this->assertNull($row->password_hash);
+        $this->assertSame($row->supabase_uid, $this->supabase->idFor('h@x.so'));
         $me = $this->getJson('/me', $this->auth('h@x.so'))->assertStatus(200)->json();
         $this->assertStringNotContainsString('password', json_encode($me));
+        $this->assertStringNotContainsString('supabase', json_encode($me['user']));
     }
 
     public function test_registration_cannot_self_assign_admin_or_verified(): void

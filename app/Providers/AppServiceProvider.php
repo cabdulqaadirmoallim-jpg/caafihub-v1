@@ -27,5 +27,7 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('auth-register', fn (Request $request) =>
             Limit::perMinute(config('caafihub.rate_limits.register_per_ip'))->by('register-ip:' . $request->ip()));
+        RateLimiter::for('auth-refresh', fn (Request $request) =>
+            Limit::perMinute(config('caafihub.rate_limits.refresh_per_ip'))->by('refresh-ip:' . $request->ip()));
     }
 }

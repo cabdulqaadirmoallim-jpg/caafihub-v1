@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SupabaseAuth;
 use App\Services\Trade;
 use App\Support\ApiError;
 use App\Support\Input;
 use App\Support\LegacyScrypt;
-use Firebase\JWT\JWT;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -52,8 +53,11 @@ class AuthController extends Controller
         }
 
         $status = $orgType === 'customer' ? 'verified' : 'pending';
+        $supabaseUid = null;
         try {
-            [$oid, $uid] = DB::transaction(function () use ($orgName, $orgType, $status, $licenseNo, $kind, $name, $email, $password) {
+            // Local rows first (unique email/licence checked by the database), then the Supabase account, all in
+            // one transaction: if Supabase refuses, nothing is kept locally.
+            [$oid, $uid] = DB::transaction(function () use ($orgName, $orgType, $status, $licenseNo, $kind, $name, $email, $password, &$supabaseUid) {
                 $oid = DB::table('organizations')->insertGetId([
                     'name' => $orgName, 'org_type' => $orgType,
                     'status' => $status, 'license_no' => $licenseNo,
@@ -61,12 +65,23 @@ class AuthController extends Controller
                 ]);
                 $uid = DB::table('users')->insertGetId([
                     'org_id' => $oid, 'name' => $name, 'email' => $email,
-                    'password_hash' => Hash::make($password),
+                    'password_hash' => 'pending-supabase', // replaced below in the same transaction
                 ]);
+                $supabaseUid = SupabaseAuth::createUser($email, $password);
+                if ($supabaseUid === null) { // email already has a Supabase account
+                    throw new ApiError('email or license_no already registered', 409);
+                }
+                DB::table('users')->where('id', $uid)->update(['supabase_uid' => $supabaseUid, 'password_hash' => null]);
                 return [$oid, $uid];
             });
-        } catch (UniqueConstraintViolationException) {
-            throw new ApiError('email or license_no already registered', 409);
+        } catch (\Throwable $e) {
+            if ($supabaseUid !== null) {
+                SupabaseAuth::deleteUser($supabaseUid); // commit failed after Supabase said yes: undo the account
+            }
+            if ($e instanceof UniqueConstraintViolationException) {
+                throw new ApiError('email or license_no already registered', 409);
+            }
+            throw $e;
         }
         return response()->json(['user_id' => $uid, 'org_id' => $oid, 'status' => $status], 201);
     }
@@ -74,30 +89,72 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $d = Input::body($request);
-        $u = DB::selectOne(
-            'SELECT * FROM users WHERE email=?',
-            [mb_strtolower(Input::strip(Input::str($d, 'email')))]
-        );
+        $email = mb_strtolower(Input::strip(Input::str($d, 'email')));
         $password = Input::str($d, 'password');
-        $ok = false;
-        if ($u && LegacyScrypt::isLegacy($u->password_hash)) {
-            // hash written by the Flask prototype (scrypt): accept once, then upgrade to Laravel's hasher
-            $ok = LegacyScrypt::verify($password, $u->password_hash);
-            if ($ok) {
-                DB::table('users')->where('id', $u->id)->update(['password_hash' => Hash::make($password)]);
-            }
-        } elseif ($u) {
-            $ok = Hash::check($password, $u->password_hash);
-        }
-        if (!$ok) {
+        if ($email === '' || $password === '') {
             throw new ApiError('Wrong email or password', 401);
         }
-        $token = JWT::encode(
-            ['sub' => (string) $u->id, 'exp' => time() + 12 * 3600],
-            config('caafihub.secret'),
-            'HS256'
-        );
-        return response()->json(['token' => $token]);
+
+        $session = SupabaseAuth::passwordGrant($email, $password);
+        if ($session === null) {
+            $session = $this->migrateOnLogin($email, $password);
+        }
+        // Accounts are linked by Supabase user id only, never by email.
+        $linked = $session && DB::selectOne('SELECT 1 FROM users WHERE supabase_uid=?', [$session['user_id']]);
+        if (!$linked) {
+            throw new ApiError('Wrong email or password', 401);
+        }
+        return response()->json(self::sessionBody($session));
+    }
+
+    /**
+     * Users created before the move to Supabase still have a local password hash (Laravel bcrypt, or scrypt from
+     * the Flask prototype). On their first correct login, create the Supabase account with the same password,
+     * link it, and delete the local hash. Returns the new session, or null if the password is wrong.
+     */
+    private function migrateOnLogin(string $email, string $password): ?array
+    {
+        $u = DB::selectOne('SELECT * FROM users WHERE email=? AND supabase_uid IS NULL', [$email]);
+        if (!$u || $u->password_hash === null) {
+            return null;
+        }
+        $ok = LegacyScrypt::isLegacy($u->password_hash)
+            ? LegacyScrypt::verify($password, $u->password_hash)
+            : Hash::check($password, $u->password_hash);
+        if (!$ok) {
+            return null;
+        }
+        $sid = SupabaseAuth::createUser($email, $password);
+        if ($sid === null) {
+            // A Supabase account with this email exists but is not linked to this user: needs an admin to look.
+            Log::warning('login migration: email already exists in Supabase but is not linked', ['user_id' => $u->id]);
+            return null;
+        }
+        DB::table('users')->where('id', $u->id)->update(['supabase_uid' => $sid, 'password_hash' => null]);
+        return SupabaseAuth::passwordGrant($email, $password);
+    }
+
+    /** New access token from a refresh token (the browser calls this when the access token has expired). */
+    public function refresh(Request $request): JsonResponse
+    {
+        $token = Input::str(Input::body($request), 'refresh_token');
+        $session = $token === '' ? null : SupabaseAuth::refresh($token);
+        if (!$session || !DB::selectOne('SELECT 1 FROM users WHERE supabase_uid=?', [$session['user_id']])) {
+            throw new ApiError('Invalid or expired token', 401);
+        }
+        return response()->json(self::sessionBody($session));
+    }
+
+    /** Ends this device's session in Supabase (refresh token revoked). */
+    public function logout(Request $request): \Illuminate\Http\Response
+    {
+        SupabaseAuth::logout((string) $request->bearerToken());
+        return response()->noContent();
+    }
+
+    private static function sessionBody(array $s): array
+    {
+        return ['token' => $s['access_token'], 'refresh_token' => $s['refresh_token'], 'expires_in' => $s['expires_in']];
     }
 
     public function me(Request $request): JsonResponse

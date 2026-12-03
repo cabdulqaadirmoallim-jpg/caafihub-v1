@@ -7,7 +7,7 @@ error messages are unchanged.** This is a complete project: run `composer instal
 ```bash
 composer install
 cp .env.example .env
-php artisan key:generate          # then set DB_* and CAAFIHUB_SECRET in .env
+php artisan key:generate          # then set DB_* and SUPABASE_* in .env (see "Login (Supabase Auth)")
 php artisan migrate
 php artisan caafihub:create-admin you@example.com
 php artisan serve
@@ -64,7 +64,6 @@ Flask value and issued JWTs stay valid. Data (users, stock, orders) must be copi
 - SQLite `BEGIN IMMEDIATE` → `SELECT … FOR UPDATE` row locks + deadlock retry.
 - `LIKE` → `ILIKE`; name ordering `COLLATE "C"`; `NULLS FIRST` on batch expiry (SQLite parity).
 - 0/1 flags stay `smallint`, so JSON still returns `0/1`.
-- JWT secret fallback derives from `APP_KEY` (PHP has no per-process secret).
 - Raw SQL / query builder, no Eloquent models, to keep queries identical to the prototype.
 
 ## Prototype bug fixed
@@ -77,7 +76,7 @@ got `409`. Now stored as `NULL` (regression test included).
 - ⚠️ Still manual: concurrency (two simultaneous orders on the last unit) and a click-through of each role in a real browser before each release.
 
 ## Security and operations
-- **Login limits:** `POST /auth/login` allows 5 attempts per minute per email and 30 per minute per IP; `POST /auth/register` allows 10 per minute per IP.
+- **Login limits:** `POST /auth/refresh` allows 120 per minute per IP (`CAAFIHUB_REFRESH_PER_IP`). `POST /auth/login` allows 5 attempts per minute per email and 30 per minute per IP; `POST /auth/register` allows 10 per minute per IP.
   Over the limit the API returns `429 {"error":"Too many attempts. Try again later."}` with `Retry-After`.
   Change with `CAAFIHUB_LOGIN_PER_EMAIL`, `CAAFIHUB_LOGIN_PER_IP`, `CAAFIHUB_REGISTER_PER_IP`.
   Counters live in the `cache` table (`CACHE_STORE=database`, the default), so run `php artisan migrate` after deploying.
@@ -102,7 +101,31 @@ Without Docker, install PostgreSQL 14+ and create the two databases manually:
 `CREATE DATABASE caafihub; CREATE DATABASE caafihub_test;`
 The PHP `pdo_pgsql` extension is required.
 
-## JWT secret
+## Login (Supabase Auth)
 
-`firebase/php-jwt` 7.x (needed to avoid advisory PKSA-y2cr-5h3j-g3ys / CVE-2025-45769) rejects HS256 keys shorter than 32 bytes.
-Set `CAAFIHUB_SECRET` to a random string of 32+ characters (e.g. `openssl rand -hex 32`). If you reuse the Flask secret and it is shorter, login will fail until you replace it (existing Flask tokens then stop working; users just log in again).
+Accounts and passwords live in **Supabase Auth**. The browser only talks to this app; Laravel calls Supabase from the server.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /auth/register` | creates the organization + user here and a confirmed Supabase account (admin API) in one step |
+| `POST /auth/login` | Supabase password sign-in; returns `{token, refresh_token, expires_in}` (`token` = Supabase access token, ~1 hour) |
+| `POST /auth/refresh` | `{refresh_token}` → a new session (the web UI does this automatically on a 401) |
+| `POST /auth/logout` | revokes this device's refresh token |
+
+Every protected route verifies the access token against the project's public signing keys
+(`/auth/v1/.well-known/jwks.json`, cached 10 minutes, refetched when Supabase rotates keys), and checks expiry,
+issuer and audience. Users are matched by `users.supabase_uid`, never by email.
+
+**Existing users** keep working: on their first correct login after the switch, their old password (Laravel or Flask hash)
+is checked here once, the Supabase account is created with the same password, and the local hash is deleted.
+
+Settings (Railway variables):
+```
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=<publishable / anon key>
+SUPABASE_SERVICE_ROLE_KEY=<secret / service_role key>   # server only, never in the browser
+```
+In the Supabase dashboard, turn **off** public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up"):
+all accounts are created through this app, which uses the admin API and is not affected by that switch.
+`CAAFIHUB_SECRET` is no longer used; tokens issued before the switch stop working and users log in again once.
+

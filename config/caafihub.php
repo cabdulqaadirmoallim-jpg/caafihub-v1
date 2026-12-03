@@ -2,12 +2,20 @@
 
 return [
     /*
-     | JWT (HS256) signing secret. Set CAAFIHUB_SECRET in production.
-     | Flask generated a random secret per process; PHP runs one process per request/worker,
-     | so the fallback here is derived from APP_KEY instead (never a known default).
-     | Using the same CAAFIHUB_SECRET as the Flask app keeps already-issued tokens valid.
+     | Supabase Auth (accounts, passwords, access tokens). Laravel calls Supabase from the server only;
+     | the browser never talks to Supabase directly (keeps the CSP connect-src 'self').
+     | url:              https://<project-ref>.supabase.co
+     | anon_key:         the project's publishable/anon key (password and refresh-token grants)
+     | service_role_key: the secret/service_role key (creates users). Server-side only, never sent to the browser.
+     | Access tokens are verified against the project's public signing keys (JWKS), cached for jwks_ttl seconds.
      */
-    'secret' => env('CAAFIHUB_SECRET') ?: hash_hmac('sha256', 'caafihub-jwt', (string) env('APP_KEY', '')),
+    'supabase' => [
+        'url'              => rtrim((string) env('SUPABASE_URL', ''), '/'),
+        'anon_key'         => (string) env('SUPABASE_ANON_KEY', ''),
+        'service_role_key' => (string) env('SUPABASE_SERVICE_ROLE_KEY', ''),
+        'jwks_ttl'         => (int) env('SUPABASE_JWKS_TTL', 600),
+        'timeout'          => (int) env('SUPABASE_TIMEOUT', 10),
+    ],
 
     /* Batches closer to expiry than this many days are not sold (pharma safety). */
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
@@ -24,5 +32,6 @@ return [
         'login_per_email' => (int) env('CAAFIHUB_LOGIN_PER_EMAIL', 5),
         'login_per_ip'    => (int) env('CAAFIHUB_LOGIN_PER_IP', 30),
         'register_per_ip' => (int) env('CAAFIHUB_REGISTER_PER_IP', 10),
+        'refresh_per_ip'  => (int) env('CAAFIHUB_REFRESH_PER_IP', 120),
     ],
 ];

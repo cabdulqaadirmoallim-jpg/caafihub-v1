@@ -145,7 +145,7 @@ document.addEventListener('alpine:init', function () {
       },
       go(t) { this.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* ignore */ } },
       async refreshMe() { try { app().me = await CH.api('GET', '/me'); } catch (e) { fail(e); } },
-      logout() { CH.Auth.clear(); location.href = '/login'; },
+      async logout() { await CH.logout(); location.href = '/login'; },
     };
   });
 
