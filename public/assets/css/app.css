@@ -252,3 +252,12 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   .card, .btn, a.role-card:hover { transition: none; }
 }
+
+/* supply chain strip on the landing page: wraps on phones, arrows between steps */
+.chain h2 { margin: 0 0 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.chain ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chain li { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 600; font-size: .9rem; }
+.chain li + li::before { content: "→"; margin: 0 6px 0 -2px; color: var(--muted); font-weight: 400; }
+.chain li .ico { width: 18px; height: 18px; color: var(--primary); }
+.role-card[data-role="manufacturer"] .ico { color: #0f766e; }
+.btn.block { width: 100%; justify-content: center; }

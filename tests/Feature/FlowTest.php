@@ -134,21 +134,67 @@ class FlowTest extends TestCase
         $this->aget($wh, '/listings')->assertStatus(403);
     }
 
-    public function test_v1_wholesaler_cannot_buy_but_can_after_flag_flip(): void
+    public function test_full_supply_chain_and_admin_can_switch_a_link_off(): void
     {
         $m = $this->meds();
+        $mfr = $this->makeOrg('manufacturer', 'Maker One');
         $dist = $this->makeOrg('distributor', 'Dist One');
         $wh = $this->makeOrg('wholesaler', 'WH Two');
-        $lid = $this->stock($dist, $m['para'], 100, 1, [['B1', $this->days(300), 500]]);
+        $rt = $this->makeOrg('retailer', 'Pharma Chain');
+        $cust = $this->makeOrg('customer', 'Hodan');
 
-        $this->assertSame([], $this->aget($wh, '/listings')->json()); // not even visible
-        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(403);
+        // manufacturer -> distributor -> wholesaler -> pharmacy -> customer, one batch-tracked product all the way
+        $l1 = $this->stock($mfr, $m['para'], 20, 100, [['M1', $this->days(700), 10000]]);
+        $this->apost($dist, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l1, 'qty' => 1000]]])->assertStatus(201);
+        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l1, 'qty' => 500]]])->assertStatus(201); // manufacturer -> wholesaler too
+        $l2 = $this->stock($dist, $m['para'], 30, 50, [['M1', $this->days(700), 1000]]);
+        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l2, 'qty' => 200]]])->assertStatus(201);
+        $l3 = $this->stock($wh, $m['para'], 45, 10, [['M1', $this->days(700), 700]]);
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l3, 'qty' => 20]]])->assertStatus(201);
+        $l4 = $this->stock($rt, $m['para'], 80, 1, [['M1', $this->days(700), 20]]);
+        $this->apost($cust, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l4, 'qty' => 2]]])->assertStatus(201);
 
-        // Architecture check: V2 is a data change, not a code change
+        // no skipping or reversing the chain
+        $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l1, 'qty' => 100]]])->assertStatus(403);   // pharmacy cannot buy from manufacturer
+        $this->apost($cust, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l3, 'qty' => 10]]])->assertStatus(403);  // customer cannot buy from wholesaler
+        $this->apost($mfr, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l2, 'qty' => 50]]])->assertStatus(403);   // manufacturer does not buy
+        $this->apost($dist, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l3, 'qty' => 10]]])->assertStatus(403);  // distributor cannot buy from wholesaler
+
+        // a link is data, not code: the admin can still switch it off
+        $this->assertCount(2, $this->aget($wh, '/listings')->json()); // manufacturer + distributor offers
         $this->apost($this->admin, '/admin/trade-relationships',
-            ['seller_type' => 'distributor', 'buyer_type' => 'wholesaler', 'enabled' => true])->assertStatus(200);
-        $this->assertCount(1, $this->aget($wh, '/listings')->json());
-        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 5]]])->assertStatus(201);
+            ['seller_type' => 'distributor', 'buyer_type' => 'wholesaler', 'enabled' => false])->assertStatus(200);
+        $this->assertSame(['Maker One'], array_column($this->aget($wh, '/listings')->json(), 'seller_name'));
+        $this->apost($wh, '/orders', self::DELIVERY + ['items' => [['listing_id' => $l2, 'qty' => 50]]])->assertStatus(403);
+    }
+
+    public function test_order_again_uses_todays_stock_and_prices(): void
+    {
+        $m = $this->meds();
+        $wh = $this->makeOrg('wholesaler', 'WH Again');
+        $rt = $this->makeOrg('retailer', 'Pharma Again');
+        $other = $this->makeOrg('retailer', 'Pharma Other');
+        $lp = $this->stock($wh, $m['para'], 50, 10, [['P1', $this->days(400), 100]]);
+        $la = $this->stock($wh, $m['amox'], 70, 5, [['A1', $this->days(400), 30]]);
+        $oid = $this->apost($rt, '/orders', self::DELIVERY + ['items' => [['listing_id' => $lp, 'qty' => 40], ['listing_id' => $la, 'qty' => 20]]])
+            ->assertStatus(201)->json('id');
+
+        // since then: paracetamol got dearer and is down to 25 units; amoxicillin sold out
+        DB::table('listings')->where('id', $lp)->update(['unit_price_cents' => 55]);
+        DB::table('batches')->where('listing_id', $lp)->update(['qty_on_hand' => 25]);
+        DB::table('batches')->where('listing_id', $la)->update(['qty_on_hand' => 0]);
+
+        $r = $this->aget($rt, "/orders/$oid/reorder")->assertStatus(200)->json();
+        $this->assertCount(1, $r['items']);
+        $this->assertSame($lp, $r['items'][0]['id']);
+        $this->assertSame(25, $r['items'][0]['qty']);              // capped at today's stock
+        $this->assertSame(55, $r['items'][0]['unit_price_cents']); // today's price
+        $this->assertSame(['Amoxicillin'], $r['unavailable']);
+
+        // only the buyer can do this
+        $this->aget($wh, "/orders/$oid/reorder")->assertStatus(404);
+        $this->aget($other, "/orders/$oid/reorder")->assertStatus(404);
+        $this->aget($rt, '/orders/999999/reorder')->assertStatus(404);
     }
 
     public function test_wholesaler_cannot_sell_to_customer_and_customer_cannot_list(): void
@@ -223,7 +269,9 @@ class FlowTest extends TestCase
     public function test_registration_rules(): void
     {
         $base = ['org_name' => 'X', 'name' => 'N', 'email' => 'a@b.so', 'password' => self::PW];
-        $this->postJson('/auth/register', $base + ['org_type' => 'manufacturer', 'license_no' => 'L'])->assertStatus(400);
+        $this->postJson('/auth/register', $base + ['org_type' => 'hospital', 'license_no' => 'L'])->assertStatus(400);
+        $this->postJson('/auth/register', $base + ['org_type' => 'manufacturer'])->assertStatus(400)
+            ->assertJsonPath('error', 'license_no is required for businesses');
         $this->postJson('/auth/register', $base + ['org_type' => 'retailer'])->assertStatus(400);
         $this->postJson('/auth/register', ['password' => 'short', 'org_type' => 'customer'] + $base)->assertStatus(400);
         $this->postJson('/auth/register', $base + ['org_type' => 'customer'])->assertStatus(201);

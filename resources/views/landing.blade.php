@@ -20,6 +20,18 @@
     </div>
   </section>
 
+  {{-- the whole chain on one platform --}}
+  <section class="chain pad" aria-labelledby="chain-title">
+    <h2 id="chain-title" class="small muted" x-text="$store.i.t('land.chain')"></h2>
+    <ol>
+      <li><svg class="ico"><use href="#i-factory"/></svg><span x-text="$store.i.t('land.manufacturer')"></span></li>
+      <li><svg class="ico"><use href="#i-truck"/></svg><span x-text="$store.i.t('land.distributor')"></span></li>
+      <li><svg class="ico"><use href="#i-box"/></svg><span x-text="$store.i.t('land.wholesaler')"></span></li>
+      <li><svg class="ico"><use href="#i-pill"/></svg><span x-text="$store.i.t('land.pharmacy') + ' · ' + $store.i.t('land.clinic')"></span></li>
+      <li><svg class="ico"><use href="#i-user"/></svg><span x-text="$store.i.t('land.customer')"></span></li>
+    </ol>
+  </section>
+
   <section class="grid cols-3 pad">
     <a class="card role-card" href="/register?type=customer" data-role="customer">
       <svg class="ico xl"><use href="#i-user"/></svg>
@@ -40,6 +52,10 @@
     <a class="card role-card" href="/register?type=distributor" data-role="wholesaler">
       <svg class="ico xl"><use href="#i-truck"/></svg>
       <h3 x-text="$store.i.t('land.distributor')"></h3><p class="muted" x-text="$store.i.t('land.distributor_d')"></p>
+    </a>
+    <a class="card role-card" href="/register?type=manufacturer" data-role="manufacturer">
+      <svg class="ico xl"><use href="#i-factory"/></svg>
+      <h3 x-text="$store.i.t('land.manufacturer')"></h3><p class="muted" x-text="$store.i.t('land.manufacturer_d')"></p>
     </a>
     <div class="card role-card trust" data-role="admin">
       <svg class="ico xl"><use href="#i-shield"/></svg>

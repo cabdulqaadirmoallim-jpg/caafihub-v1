@@ -83,6 +83,10 @@
           </table>
           <div class="row between total-row"><span x-text="$store.i.t('cart.total')"></span><strong class="price lg" x-text="$store.i.money(detail.total_cents)"></strong></div>
 
+          <button type="button" class="btn block" x-show="detail.role === 'buyer'" x-bind:disabled="busy" x-on:click="reorder(detail.id)">
+            <svg class="ico"><use href="#i-repeat"/></svg><span x-text="$store.i.t('orders.reorder')"></span>
+          </button>
+
           <div class="row actions" x-show="actions(detail.status, detail.role).length">
             <template x-for="a in actions(detail.status, detail.role)" x-bind:key="a">
               <button type="button" class="btn" x-bind:class="a === 'cancelled' ? 'danger' : 'primary'" x-bind:disabled="busy" x-on:click="act(detail.id, a)" x-text="$store.i.t('act.' + a)"></button>

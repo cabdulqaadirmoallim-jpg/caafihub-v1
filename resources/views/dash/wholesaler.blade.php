@@ -1,6 +1,7 @@
-{{-- Seller-side UI for wholesalers and distributors. The "Buy" tab appears only if the trade map lets this type buy (V2). --}}
+{{-- Supplier UI for wholesalers, distributors and manufacturers. "Buy" appears when the trade map lets this type buy
+     (wholesalers buy from distributors and manufacturers; distributors buy from manufacturers). --}}
 @extends('layouts.dash', [
-  'role' => 'wholesaler', 'home' => '/wholesaler', 'chip' => 'wholesaler',
+  'role' => 'wholesaler', 'home' => '/wholesaler', 'chip' => 'seller',
   'tabs' => [
     ['id' => 'sell',   'icon' => 'box'],
     ['id' => 'orders', 'icon' => 'receipt'],

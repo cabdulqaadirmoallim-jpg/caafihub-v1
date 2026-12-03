@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Catalog;
 use App\Services\OrderService;
 use App\Services\Trade;
 use App\Support\ApiError;
@@ -63,6 +64,45 @@ class OrderController extends Controller
             [$org->id, $org->id, $org->id]
         );
         return response()->json($rows);
+    }
+
+    /**
+     * "Order again": the buyer's past order turned into cart lines from today's catalog.
+     * Returns {items: [listing row + qty], unavailable: [names]}; quantities are capped at today's stock.
+     * Prices are today's prices, never the old order's.
+     */
+    public function reorder(Request $request, string $oid): JsonResponse
+    {
+        $org = $request->attributes->get('org');
+        $o = DB::selectOne('SELECT * FROM orders WHERE id=?', [(int) $oid]);
+        if (!$o || OrderService::role($o, $org) !== 'buyer') {
+            throw new ApiError('order not found', 404);
+        }
+        $past = DB::select(
+            'SELECT i.listing_id, m.name, SUM(i.qty) AS qty FROM order_items i '
+            . 'JOIN listings l ON l.id=i.listing_id JOIN medicines m ON m.id=l.medicine_id '
+            . 'WHERE i.order_id=? GROUP BY i.listing_id, m.name ORDER BY m.name COLLATE "C"',
+            [(int) $oid]
+        );
+        $ids = array_map(fn ($p) => (int) $p->listing_id, $past);
+        $rows = [];
+        if ($ids) {
+            foreach (Catalog::buyable($org, 'l.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+                $rows[$r->id] = $r;
+            }
+        }
+        $items = [];
+        $unavailable = [];
+        foreach ($past as $p) {
+            $r = $rows[(int) $p->listing_id] ?? null;
+            if ($r === null || $r->min_order_qty > $r->available) {
+                $unavailable[] = $p->name;
+                continue;
+            }
+            $r->qty = max($r->min_order_qty, min((int) $p->qty, $r->available));
+            $items[] = $r;
+        }
+        return response()->json(['items' => $items, 'unavailable' => $unavailable]);
     }
 
     public function show(Request $request, string $oid): JsonResponse

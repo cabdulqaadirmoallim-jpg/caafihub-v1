@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Catalog;
 use App\Services\Trade;
 use App\Support\ApiError;
 use App\Support\Input;
@@ -87,26 +88,7 @@ class ListingController extends Controller
     {
         $org = $request->attributes->get('org');
         $q = Input::likeContains(Input::query($request, 'q'));
-        // Out-of-stock listings are filtered BEFORE the limit, so the 200 rows returned are all buyable.
-        $rows = DB::select(
-            'SELECT * FROM (SELECT l.id, l.unit_price_cents, l.min_order_qty, '
-            . 'm.id AS medicine_id, m.name, m.generic_name, m.strength, m.form, m.requires_prescription, '
-            . 'o.id AS seller_org_id, o.name AS seller_name, o.org_type AS seller_type, '
-            . 'COALESCE((SELECT SUM(b.qty_on_hand) FROM batches b '
-            . '          WHERE b.listing_id=l.id AND b.expiry_date>=?),0) AS available '
-            . 'FROM listings l '
-            . 'JOIN medicines m ON m.id=l.medicine_id '
-            . 'JOIN organizations o ON o.id=l.seller_org_id '
-            . 'JOIN trade_relationships t ON t.seller_type=o.org_type AND t.buyer_type=? AND t.enabled=1 '
-            . "WHERE l.active=1 AND o.status='verified' AND o.id<>? "
-            . "AND (m.name ILIKE ? OR m.generic_name ILIKE ?)) s "
-            . 'WHERE s.available > 0 '
-            . 'ORDER BY s.name COLLATE "C", s.unit_price_cents LIMIT 200',
-            [Trade::shelfCutoff(), $org->org_type, $org->id, $q, $q]
-        );
-        foreach ($rows as $r) {
-            $r->available = (int) $r->available; // SUM() of bigint is numeric -> string in PDO
-        }
+        $rows = Catalog::buyable($org, 'm.name ILIKE ? OR m.generic_name ILIKE ?', [$q, $q]);
         return response()->json($rows);
     }
 }

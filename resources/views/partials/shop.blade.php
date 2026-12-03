@@ -1,5 +1,5 @@
 {{-- Buying: search listings the API allows this org to buy from, cart, checkout. Used by customer, pharmacy, clinic and (V2) wholesaler. --}}
-<div class="stack" x-data="shop()">
+<div class="stack" x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)">
   <label class="searchbar card">
     <svg class="ico"><use href="#i-search"/></svg>
     <input type="search" x-model="q" x-on:input.debounce.350ms="search()" x-bind:placeholder="$store.i.t('shop.search_ph')">
