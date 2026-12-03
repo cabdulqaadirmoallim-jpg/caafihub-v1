@@ -172,13 +172,25 @@ document.addEventListener('alpine:init', function () {
     return {
       q: '', loading: true, results: [], cartOpen: false, pay: 'cod', placing: false,
       lines: [], total: 0, count: 0, seller: '', problems: [], address: '', phone: '', area: '',
+      credits: [],
       init() {
         try { this.area = CH.env.cartStorage.getItem('ch.area') || ''; } catch (e) { /* ignore */ }
+        this.loadCredit();
         // last delivery details used on this device (cleared on logout)
         try { const d = JSON.parse(CH.env.cartStorage.getItem('ch.delivery') || '{}'); this.address = d.address || ''; this.phone = d.phone || ''; } catch (e) { /* ignore */ }
         this.sync(); this.search();
       },
       get deliveryReady() { return CH.deliveryOk(this.address, this.phone); },
+      // credit line (pay later) from the seller in the cart, if that seller gave this business one
+      async loadCredit() {
+        if (this.buyerType === 'customer' || !this.buyerType) return;
+        try { this.credits = (await CH.api('GET', '/credit')).received; } catch (e) { this.credits = []; }
+      },
+      get creditLine() {
+        const sid = this.lines.length ? cart.state().seller_org_id : null; // this.lines: reactive dependency
+        return this.credits.find(function (c) { return c.seller_org_id === sid && c.active; }) || null;
+      },
+      get creditOk() { const c = this.creditLine; return !!c && c.overdue_cents === 0 && this.total <= c.available_cents; },
       get buyerType() { return app().org ? app().org.org_type : ''; },
       rxLocked(l) { return this.buyerType === 'customer' && !!l.requires_prescription; },
       async search() {
@@ -193,6 +205,7 @@ document.addEventListener('alpine:init', function () {
         this.count = cart.count();
         this.seller = cart.state().seller_name || '';
         this.problems = cart.issues(this.buyerType);
+        if (this.pay === 'credit' && !this.creditLine) this.pay = 'cod'; // seller changed: no credit with the new one
       },
       add(l) {
         let r = cart.add(l);
@@ -223,12 +236,14 @@ document.addEventListener('alpine:init', function () {
       async checkout() {
         if (this.placing || !this.lines.length || this.problems.length) return;
         if (!this.deliveryReady) { app().toast(tr('cart.need_delivery'), 'err'); return; }
+        if (this.pay === 'credit' && !this.creditOk) { app().toast(tr('cart.credit_short'), 'err'); return; }
         this.placing = true;
         try {
           const delivery = { address: this.address, phone: this.phone };
           const order = await CH.api('POST', '/orders', cart.payload(this.pay, delivery));
           try { CH.env.cartStorage.setItem('ch.delivery', JSON.stringify(delivery)); } catch (e) { /* ignore */ }
           cart.clear(); this.sync(); this.cartOpen = false;
+          if (this.pay === 'credit') { this.pay = 'cod'; this.loadCredit(); }
           app().toast(tr('cart.placed', { id: order.id }));
           window.dispatchEvent(new CustomEvent('ch-orders'));
           window.dispatchEvent(new CustomEvent('ch-goto', { detail: 'orders' }));
@@ -273,6 +288,18 @@ document.addEventListener('alpine:init', function () {
           window.dispatchEvent(new CustomEvent('ch-stock')); // a cancel restocks batches
         } catch (e) { fail(e); } finally { this.busy = false; }
       },
+      get today() { return CH.env.today(); },
+      async markPaid(id) {
+        if (!confirm(tr('orders.confirm_paid'))) return;
+        this.busy = true;
+        try {
+          await CH.api('POST', '/orders/' + id + '/paid');
+          app().toast(tr('orders.updated'));
+          await this.load();
+          if (this.detail && this.detail.id === id) await this.open(id);
+          window.dispatchEvent(new CustomEvent('ch-orders'));
+        } catch (e) { fail(e); } finally { this.busy = false; }
+      },
       // "Order again": today's stock and prices for the same items, sent to the shop's cart.
       async reorder(id) {
         this.busy = true;
@@ -286,6 +313,42 @@ document.addEventListener('alpine:init', function () {
       },
       steps: ['placed', 'confirmed', 'shipped', 'delivered'],
       stepIndex(s) { return this.steps.indexOf(s); },
+    };
+  });
+
+  // ---------- business credit (pay later) ----------
+  Alpine.data('credit', function () {
+    return {
+      loading: true, given: [], received: [], candidates: [], form: null, saving: false,
+      async init() { await this.load(); },
+      async load() {
+        try {
+          const r = await CH.api('GET', '/credit');
+          this.given = r.given; this.received = r.received; this.candidates = r.candidates;
+        } catch (e) { fail(e); } finally { this.loading = false; }
+      },
+      usedPct(c) { return c.limit_cents ? Math.min(100, Math.round(100 * c.owed_cents / c.limit_cents)) : 0; },
+      edit(row) {
+        const existing = row.limit_cents !== undefined;
+        this.form = {
+          buyer_org_id: existing ? row.buyer_org_id : row.id,
+          name: existing ? row.other_name : row.name,
+          limit: existing ? (row.limit_cents / 100).toFixed(2) : '',
+          terms: existing ? row.terms_days : 30,
+          active: existing ? !!row.active : true,
+        };
+      },
+      async save() {
+        const cents = CH.toCents(this.form.limit);
+        if (!cents) { app().toast(tr('credit.err_limit'), 'err'); return; }
+        this.saving = true;
+        try {
+          await CH.api('POST', '/credit', { buyer_org_id: this.form.buyer_org_id, limit_cents: cents, terms_days: this.form.terms, active: this.form.active });
+          app().toast(tr('credit.saved'));
+          this.form = null;
+          await this.load();
+        } catch (e) { fail(e); } finally { this.saving = false; }
+      },
     };
   });
 

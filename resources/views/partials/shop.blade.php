@@ -99,6 +99,16 @@
         <legend x-text="$store.i.t('cart.pay')"></legend>
         <label class="radio"><input type="radio" value="cod" x-model="pay"><span x-text="$store.i.t('pay.cod')"></span></label>
         <label class="radio"><input type="radio" value="mobile_money" x-model="pay"><span x-text="$store.i.t('pay.mobile_money')"></span></label>
+        <template x-if="creditLine">
+          <label class="radio">
+            <input type="radio" value="credit" x-model="pay" x-bind:disabled="!creditOk">
+            <span>
+              <span x-text="$store.i.t('pay.credit')"></span>
+              <small class="muted block" x-text="$store.i.t('cart.credit_info', { amount: $store.i.money(creditLine.available_cents), n: creditLine.terms_days })"></small>
+              <small class="warn block" x-show="!creditOk" x-text="creditLine.overdue_cents > 0 ? $store.i.t('cart.credit_overdue') : $store.i.t('cart.credit_short')"></small>
+            </span>
+          </label>
+        </template>
         <small class="muted" x-text="$store.i.t('cart.pay_note')"></small>
       </fieldset>
 
@@ -106,7 +116,7 @@
         <span x-text="$store.i.t('cart.total')"></span>
         <strong class="price lg" x-text="$store.i.money(total)"></strong>
       </footer>
-      <button type="button" class="btn primary lg block" x-on:click="checkout()" x-bind:disabled="placing || problems.length > 0 || lines.length === 0 || !deliveryReady">
+      <button type="button" class="btn primary lg block" x-on:click="checkout()" x-bind:disabled="placing || problems.length > 0 || lines.length === 0 || !deliveryReady || (pay === 'credit' && !creditOk)">
         <span x-text="placing ? $store.i.t('common.loading') : $store.i.t('cart.place')"></span>
       </button>
     </aside>

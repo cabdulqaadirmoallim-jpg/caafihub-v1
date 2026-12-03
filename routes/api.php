@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CreditController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\MedicineController;
@@ -38,6 +39,11 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::get('/orders/{oid}', [OrderController::class, 'show'])->whereNumber('oid');
     Route::get('/orders/{oid}/reorder', [OrderController::class, 'reorder'])->whereNumber('oid');
     Route::post('/orders/{oid}/status', [OrderController::class, 'status'])->whereNumber('oid');
+    Route::post('/orders/{oid}/paid', [OrderController::class, 'markPaid'])->whereNumber('oid');
+
+    // business credit (pay later)
+    Route::get('/credit', [CreditController::class, 'index']);
+    Route::post('/credit', [CreditController::class, 'upsert']);
 });
 
 // admin

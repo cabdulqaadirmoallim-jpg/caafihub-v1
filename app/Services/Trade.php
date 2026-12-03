@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 final class Trade
 {
     public const ORG_TYPES = ['customer', 'retailer', 'wholesaler', 'distributor', 'manufacturer'];
-    public const PAYMENT_METHODS = ['cod', 'mobile_money']; // V1: recorded only, no processing
+    public const PAYMENT_METHODS = ['cod', 'mobile_money', 'credit']; // recorded only, no processing; credit = pay later (Credit)
     public const BUSINESS_KINDS = ['pharmacy', 'clinic'];   // profile label for retailers (UI only)
 
     public static function canTrade(string $sellerType, string $buyerType): bool

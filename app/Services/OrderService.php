@@ -96,10 +96,14 @@ final class OrderService
                 }
             }
 
+            // pay later: needs an active credit line with room for this total (locked until commit)
+            $due = $pay === 'credit' ? Credit::reserve($buyer, (int) $sellerId, $total) : null;
+
             $oid = DB::table('orders')->insertGetId([
                 'buyer_org_id'   => $buyer->id,
                 'seller_org_id'  => $sellerId,
                 'payment_method' => $pay,
+                'due_date'       => $due,
                 'total_cents'    => $total,
                 'delivery_address' => $address,
                 'delivery_phone'   => $phone,

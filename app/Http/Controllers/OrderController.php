@@ -32,7 +32,7 @@ class OrderController extends Controller
         }
         $pay = array_key_exists('payment_method', $d) ? $d['payment_method'] : 'cod';
         if (!is_string($pay) || !in_array($pay, Trade::PAYMENT_METHODS, true)) {
-            throw new ApiError("payment_method must be one of ('cod', 'mobile_money')");
+            throw new ApiError("payment_method must be one of ('" . implode("', '", Trade::PAYMENT_METHODS) . "')");
         }
 
         // Delivery details are required on every order (customer, pharmacy and clinic alike).
@@ -55,7 +55,7 @@ class OrderController extends Controller
     {
         $org = $request->attributes->get('org');
         $rows = DB::select(
-            "SELECT o.id, o.status, o.total_cents, o.created_at, "
+            "SELECT o.id, o.status, o.total_cents, o.created_at, o.payment_method, o.due_date, o.paid_at, "
             . "CASE WHEN o.buyer_org_id=? THEN 'buyer' ELSE 'seller' END AS my_role, "
             . 'b.name AS buyer_name, s.name AS seller_name FROM orders o '
             . 'JOIN organizations b ON b.id=o.buyer_org_id '
@@ -103,6 +103,33 @@ class OrderController extends Controller
             $items[] = $r;
         }
         return response()->json(['items' => $items, 'unavailable' => $unavailable]);
+    }
+
+    /** The seller records that a credit (pay later) order has been paid. */
+    public function markPaid(Request $request, string $oid): JsonResponse
+    {
+        $org = $request->attributes->get('org');
+        DB::transaction(function () use ($oid, $org) {
+            $o = DB::selectOne('SELECT * FROM orders WHERE id=? FOR UPDATE', [(int) $oid]);
+            $role = $o ? OrderService::role($o, $org) : null;
+            if ($role === null) {
+                throw new ApiError('order not found', 404);
+            }
+            if ($role !== 'seller') {
+                throw new ApiError('only the seller can do this', 403);
+            }
+            if ($o->payment_method !== 'credit') {
+                throw new ApiError('only credit orders can be marked paid');
+            }
+            if ($o->status === 'cancelled') {
+                throw new ApiError('a cancelled order cannot be marked paid', 409);
+            }
+            if ($o->paid_at !== null) {
+                throw new ApiError('order is already paid', 409);
+            }
+            DB::update("UPDATE orders SET paid_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') WHERE id=?", [(int) $oid]);
+        });
+        return response()->json(OrderService::toArray((int) $oid));
     }
 
     public function show(Request $request, string $oid): JsonResponse
