@@ -17,7 +17,7 @@ class MedicineController extends Controller
         // SQLite LIKE is case-insensitive and name-ordering is binary -> ILIKE + COLLATE "C" keep parity.
         $q = Input::likeContains(Input::query($request, 'q'));
         $rows = DB::select(
-            "SELECT * FROM medicines WHERE name ILIKE ? ESCAPE '\\' OR generic_name ILIKE ? ESCAPE '\\' "
+            "SELECT * FROM medicines WHERE name ILIKE ? OR generic_name ILIKE ? "
             . 'ORDER BY name COLLATE "C" LIMIT 100',
             [$q, $q]
         );

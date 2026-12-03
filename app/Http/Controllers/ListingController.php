@@ -99,7 +99,7 @@ class ListingController extends Controller
             . 'JOIN organizations o ON o.id=l.seller_org_id '
             . 'JOIN trade_relationships t ON t.seller_type=o.org_type AND t.buyer_type=? AND t.enabled=1 '
             . "WHERE l.active=1 AND o.status='verified' AND o.id<>? "
-            . "AND (m.name ILIKE ? ESCAPE '\\' OR m.generic_name ILIKE ? ESCAPE '\\')) s "
+            . "AND (m.name ILIKE ? OR m.generic_name ILIKE ?)) s "
             . 'WHERE s.available > 0 '
             . 'ORDER BY s.name COLLATE "C", s.unit_price_cents LIMIT 200',
             [Trade::shelfCutoff(), $org->org_type, $org->id, $q, $q]

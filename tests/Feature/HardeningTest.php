@@ -156,8 +156,8 @@ class HardeningTest extends TestCase
         $this->assertSame('admin@x.so', $log[0]['admin_email']);
         $this->assertSame('wholesaler>customer', $log[0]['target_id']);
         $this->assertSame(true, $log[0]['details']['to']);
-        $this->assertSame(['from' => 'verified', 'to' => 'suspended'], $log[1]['details']);
-        $this->assertSame(['from' => 'pending', 'to' => 'verified'], $log[3]['details']);
+        $this->assertEquals(['from' => 'verified', 'to' => 'suspended'], $log[1]['details']); // jsonb reorders keys
+        $this->assertEquals(['from' => 'pending', 'to' => 'verified'], $log[3]['details']);
         $this->assertSame('Ibuprofen', $log[2]['details']['name']);
 
         // a failed change writes nothing

@@ -100,7 +100,11 @@ final class Input
         return is_string($v) ? self::strip($v) : $default;
     }
 
-    /** ILIKE pattern for a substring search: % _ and \ in the user's text are matched literally. */
+    /**
+     * ILIKE pattern for a substring search: % _ and \ in the user's text are matched literally.
+     * Relies on backslash being PostgreSQL's default LIKE escape. Do not add ESCAPE '\' to the SQL:
+     * PDO's placeholder parser reads '\' as an escaped quote and loses the following ? parameters.
+     */
     public static function likeContains(string $q): string
     {
         return '%' . addcslashes($q, '%_\\') . '%';
