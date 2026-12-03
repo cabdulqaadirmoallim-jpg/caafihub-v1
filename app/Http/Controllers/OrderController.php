@@ -41,9 +41,7 @@ class OrderController extends Controller
             throw new ApiError('delivery_address is required (5-300 characters)');
         }
         $phone = Input::strip(Input::str($d, 'delivery_phone'));
-        // digits with optional leading + and single spaces/dashes between digits; 7-15 digits in total
-        $digits = preg_replace('/\D/', '', $phone);
-        if (!preg_match('/^\+?\d+(?:[ -]\d+)*$/D', $phone) || strlen($digits) < 7 || strlen($digits) > 15) {
+        if (!self::phoneOk($phone)) {
             throw new ApiError('delivery_phone must be a valid phone number');
         }
 
@@ -103,6 +101,29 @@ class OrderController extends Controller
             $items[] = $r;
         }
         return response()->json(['items' => $items, 'unavailable' => $unavailable]);
+    }
+
+    /** digits with optional leading + and single spaces/dashes between digits; 7-15 digits in total */
+    private static function phoneOk(string $phone): bool
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+        return preg_match('/^\+?\d+(?:[ -]\d+)*$/D', $phone) === 1 && strlen($digits) >= 7 && strlen($digits) <= 15;
+    }
+
+    /** Seller sets who delivers the order (name + phone); the buyer sees it on the order. */
+    public function driver(Request $request, string $oid): JsonResponse
+    {
+        $d = Input::body($request);
+        $name = preg_replace('/\s+/u', ' ', Input::strip(Input::str($d, 'driver_name'))) ?? '';
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 60) {
+            throw new ApiError('driver_name is required (2-60 characters)');
+        }
+        $phone = Input::strip(Input::str($d, 'driver_phone'));
+        if (!self::phoneOk($phone)) {
+            throw new ApiError('driver_phone must be a valid phone number');
+        }
+        OrderService::assignDriver((int) $oid, $request->attributes->get('org'), $name, $phone);
+        return response()->json(OrderService::toArray((int) $oid));
     }
 
     /** The seller records that a credit (pay later) order has been paid. */

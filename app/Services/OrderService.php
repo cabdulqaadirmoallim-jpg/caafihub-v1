@@ -108,6 +108,7 @@ final class OrderService
                 'delivery_address' => $address,
                 'delivery_phone'   => $phone,
             ]);
+            self::event($oid, 'placed', $buyer->id);
             foreach ($lines as [$lid, $bid, $qty, $price]) {
                 DB::table('order_items')->insert([
                     'order_id' => $oid, 'listing_id' => $lid, 'batch_id' => $bid,
@@ -116,6 +117,32 @@ final class OrderService
                 DB::update('UPDATE batches SET qty_on_hand=qty_on_hand-? WHERE id=?', [$qty, $bid]);
             }
             return $oid;
+        }, self::DEADLOCK_RETRIES);
+    }
+
+    /** Append one tracking event (status change or driver assignment). Call inside the change's transaction. */
+    public static function event(int $oid, string $kind, ?int $actorOrgId, ?string $note = null): void
+    {
+        DB::table('order_events')->insert(['order_id' => $oid, 'kind' => $kind, 'actor_org_id' => $actorOrgId, 'note' => $note]);
+    }
+
+    /** Seller says who is delivering. Allowed until the order is delivered or cancelled. */
+    public static function assignDriver(int $oid, object $org, string $name, string $phone): void
+    {
+        DB::transaction(function () use ($oid, $org, $name, $phone) {
+            $o = DB::selectOne('SELECT * FROM orders WHERE id=? FOR UPDATE', [$oid]);
+            $role = $o ? self::role($o, $org) : null;
+            if ($role === null) {
+                throw new ApiError('order not found', 404);
+            }
+            if ($role !== 'seller') {
+                throw new ApiError('only the seller can do this', 403);
+            }
+            if (in_array($o->status, ['delivered', 'cancelled'], true)) {
+                throw new ApiError('this order is closed', 409);
+            }
+            DB::update('UPDATE orders SET driver_name=?, driver_phone=? WHERE id=?', [$name, $phone, $oid]);
+            self::event($oid, 'driver', $org->id, "$name · $phone");
         }, self::DEADLOCK_RETRIES);
     }
 
@@ -150,7 +177,11 @@ final class OrderService
             if ($allowed !== 'either' && $allowed !== $role) {
                 throw new ApiError("only the $allowed can do this", 403);
             }
+            if ($new === 'cancelled' && DB::selectOne('SELECT paid_at FROM orders WHERE id=?', [$oid])->paid_at !== null) {
+                throw new ApiError('a paid order cannot be cancelled', 409); // money changed hands: settle outside the app
+            }
             DB::update('UPDATE orders SET status=? WHERE id=?', [$new, $oid]);
+            self::event($oid, $new, $org->id);
             if ($new === 'cancelled') { // put stock back
                 foreach (DB::select('SELECT batch_id, qty FROM order_items WHERE order_id=?', [$oid]) as $i) {
                     DB::update('UPDATE batches SET qty_on_hand=qty_on_hand+? WHERE id=?', [$i->qty, $i->batch_id]);
@@ -177,6 +208,7 @@ final class OrderService
         );
         $d = (array) $o;
         $d['items'] = $items;
+        $d['events'] = DB::select('SELECT kind, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [$oid]);
         return $d;
     }
 }

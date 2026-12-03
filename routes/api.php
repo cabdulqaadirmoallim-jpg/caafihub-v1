@@ -40,6 +40,7 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::get('/orders/{oid}/reorder', [OrderController::class, 'reorder'])->whereNumber('oid');
     Route::post('/orders/{oid}/status', [OrderController::class, 'status'])->whereNumber('oid');
     Route::post('/orders/{oid}/paid', [OrderController::class, 'markPaid'])->whereNumber('oid');
+    Route::post('/orders/{oid}/driver', [OrderController::class, 'driver'])->whereNumber('oid');
 
     // business credit (pay later)
     Route::get('/credit', [CreditController::class, 'index']);

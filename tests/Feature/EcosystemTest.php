@@ -155,6 +155,8 @@ class EcosystemTest extends TestCase
         $this->postJson("/orders/{$o1['id']}/paid", [], $w['h'])->assertStatus(200)->assertJsonPath('id', $o1['id']);
         $this->assertNotNull($this->getJson("/orders/{$o1['id']}", $p['h'])->json('paid_at'));
         $this->postJson("/orders/{$o1['id']}/paid", [], $w['h'])->assertStatus(409)->assertJsonPath('error', 'order is already paid');
+        $this->postJson("/orders/{$o1['id']}/status", ['status' => 'cancelled'], $p['h'])->assertStatus(409)
+            ->assertJsonPath('error', 'a paid order cannot be cancelled');
         $this->assertSame(2000, $this->getJson('/credit', $p['h'])->json('received.0.owed_cents'));
 
         // a cancelled credit order frees the credit and cannot be marked paid
@@ -212,5 +214,46 @@ class EcosystemTest extends TestCase
         $this->buy($c, $plid, 1, 'credit')->assertStatus(403)->assertJsonPath('error', 'only businesses can buy on credit');
         $this->buy($c, $plid, 1, 'bitcoin')->assertStatus(400);
         $this->getJson('/credit')->assertStatus(401);
+    }
+
+    // ---------- delivery tracking ----------
+
+    public function test_orders_track_each_step_and_the_driver(): void
+    {
+        $para = $this->med('Paracetamol');
+        $w = $this->org('wholesaler', 'w@x.so');
+        $p = $this->org('retailer', 'p@x.so');
+        $other = $this->org('retailer', 'o@x.so');
+        $lid = $this->sell($w, $para, 100);
+        $oid = $this->buy($p, $lid, 5)->assertStatus(201)->json('id');
+
+        $kinds = fn (array $who) => array_column($this->getJson("/orders/$oid", $who['h'])->json('events'), 'kind');
+        $this->assertSame(['placed'], $kinds($p));
+
+        $driver = fn (array $who, array $body) => $this->postJson("/orders/$oid/driver", $body + ['driver_name' => 'Cali Axmed', 'driver_phone' => '+252 61 555 0101'], $who['h']);
+        $driver($p, [])->assertStatus(403);                               // only the seller
+        $driver($other, [])->assertStatus(404);                           // not a party
+        $driver($w, ['driver_name' => 'C'])->assertStatus(400)->assertJsonPath('error', 'driver_name is required (2-60 characters)');
+        $driver($w, ['driver_phone' => '12'])->assertStatus(400)->assertJsonPath('error', 'driver_phone must be a valid phone number');
+        $driver($w, ['driver_name' => '  Cali   Axmed '])->assertStatus(200)->assertJsonPath('driver_name', 'Cali Axmed');
+
+        $this->postJson("/orders/$oid/status", ['status' => 'confirmed'], $w['h'])->assertStatus(200);
+        $this->postJson("/orders/$oid/status", ['status' => 'shipped'], $w['h'])->assertStatus(200);
+        $driver($w, ['driver_name' => 'Xasan Nuur'])->assertStatus(200);  // can change while on the way
+
+        $seen = $this->getJson("/orders/$oid", $p['h'])->assertStatus(200)->json();   // the buyer sees who is coming
+        $this->assertSame(['Xasan Nuur', '+252 61 555 0101'], [$seen['driver_name'], $seen['driver_phone']]);
+        $this->assertSame(['placed', 'driver', 'confirmed', 'shipped', 'driver'], array_column($seen['events'], 'kind'));
+        $this->assertSame('Xasan Nuur · +252 61 555 0101', $seen['events'][4]['note']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $seen['events'][0]['created_at']);
+
+        $this->postJson("/orders/$oid/status", ['status' => 'delivered'], $p['h'])->assertStatus(200);
+        $this->assertSame('delivered', $kinds($w)[5]);
+        $driver($w, [])->assertStatus(409)->assertJsonPath('error', 'this order is closed');
+
+        // a cancel is logged with the side that cancelled
+        $o2 = $this->buy($p, $lid, 1)->json('id');
+        $this->postJson("/orders/$o2/status", ['status' => 'cancelled'], $p['h'])->assertStatus(200);
+        $this->assertSame($p['id'], DB::table('order_events')->where(['order_id' => $o2, 'kind' => 'cancelled'])->value('actor_org_id'));
     }
 }

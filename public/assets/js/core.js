@@ -208,11 +208,23 @@
 
   // Delivery details, mirroring OrderController::store: address 5-300 chars; phone = digits with an optional
   // leading + and single spaces/dashes between digits, 7-15 digits in total.
-  function deliveryOk(address, phone) {
-    const a = String(address || '').trim();
+  function phoneOk(phone) {
     const p = String(phone || '').trim();
     const digits = p.replace(/\D/g, '').length;
-    return a.length >= 5 && a.length <= 300 && /^\+?\d+(?:[ -]\d+)*$/.test(p) && digits >= 7 && digits <= 15;
+    return /^\+?\d+(?:[ -]\d+)*$/.test(p) && digits >= 7 && digits <= 15;
+  }
+  function deliveryOk(address, phone) {
+    const a = String(address || '').trim();
+    return a.length >= 5 && a.length <= 300 && phoneOk(phone);
+  }
+  // "2026-12-03 14:05:09" (UTC, from the API) -> "3 Dec 14:05" in the viewer's local time
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function shortTime(utc) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(utc || ''));
+    if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+    const pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
   function dayNumber(iso) { const p = String(iso).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
@@ -355,7 +367,7 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor,
-    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, shelfStatus: shelfStatus,
+    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
   };

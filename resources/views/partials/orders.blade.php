@@ -54,10 +54,32 @@
 
           <ol class="timeline" x-show="detail.status !== 'cancelled'">
             <template x-for="(s, i) in steps" x-bind:key="s">
-              <li x-bind:class="{ done: i <= stepIndex(detail.status), current: s === detail.status }"><i></i><span x-text="$store.i.t('status.' + s)"></span></li>
+              <li x-bind:class="{ done: i <= stepIndex(detail.status), current: s === detail.status }"><i></i><span x-text="$store.i.t('status.' + s)"></span><small class="when" x-text="when(s)"></small></li>
             </template>
           </ol>
           <p class="alert err" x-show="detail.status === 'cancelled'"><span x-text="$store.i.t('status.cancelled')"></span></p>
+
+          {{-- who is bringing it --}}
+          <div class="card driver-card" x-show="detail.driver_name">
+            <svg class="ico"><use href="#i-truck"/></svg>
+            <div class="grow">
+              <small class="muted" x-text="$store.i.t('track.driver')"></small>
+              <strong class="block" x-text="detail.driver_name"></strong>
+            </div>
+            <a class="btn sm" x-bind:href="'tel:' + (detail.driver_phone || '').replace(/[ -]/g, '')">
+              <svg class="ico sm"><use href="#i-phone"/></svg><span x-text="detail.driver_phone"></span>
+            </a>
+          </div>
+
+          {{-- seller: set / change the driver --}}
+          <form class="stack driver-form" x-show="detail.role === 'seller' && detail.status !== 'delivered' && detail.status !== 'cancelled'" x-on:submit.prevent="setDriver(detail.id)">
+            <strong x-text="detail.driver_name ? $store.i.t('track.change_driver') : $store.i.t('track.add_driver')"></strong>
+            <div class="grid cols-2">
+              <label class="field"><span x-text="$store.i.t('track.driver_name')"></span><input type="text" maxlength="60" x-model="driver.name" autocomplete="off"></label>
+              <label class="field"><span x-text="$store.i.t('cart.phone')"></span><input type="tel" inputmode="tel" maxlength="24" x-model="driver.phone" placeholder="+252 61 234 5678" autocomplete="off"></label>
+            </div>
+            <button type="submit" class="btn" x-bind:disabled="busy" x-text="$store.i.t('common.save')"></button>
+          </form>
 
           <dl class="facts">
             <div><dt x-text="$store.i.t('orders.buyer')"></dt><dd x-text="detail.buyer_name"></dd></div>

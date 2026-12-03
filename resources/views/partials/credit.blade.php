@@ -1,5 +1,5 @@
 {{-- Business credit ("pay later"): what sellers have given me, and what I give my business buyers. --}}
-<div class="stack" x-data="credit()" x-on:ch-orders.window="load()">
+<div class="stack" x-data="credit()" x-on:ch-orders.window="load()" x-on:ch-credit.window="load()">
   <p class="center muted" x-show="loading" x-text="$store.i.t('common.loading')"></p>
 
   <div class="empty card" x-show="!loading && !received.length && !given.length && !candidates.length" x-cloak>
@@ -81,7 +81,7 @@
           </label>
           <label class="field"><span x-text="$store.i.t('credit.terms_label')"></span>
             <select class="select" x-model.number="form.terms">
-              <template x-for="n in [7, 14, 30, 45, 60, 90]" x-bind:key="n">
+              <template x-for="n in termOptions" x-bind:key="n">
                 <option x-bind:value="n" x-text="$store.i.t('credit.days', { n: n })" x-bind:selected="n === form.terms"></option>
               </template>
             </select>
