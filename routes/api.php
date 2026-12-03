@@ -26,8 +26,8 @@ Route::post('/medicines', [MedicineController::class, 'store'])->middleware('aut
 
 // listings & stock
 Route::middleware('auth.jwt:verified')->group(function () {
-    Route::post('/listings', [ListingController::class, 'store']);
-    Route::post('/listings/{lid}/batches', [ListingController::class, 'addBatch'])->whereNumber('lid');
+    Route::post('/listings', [ListingController::class, 'store'])->middleware('auth.jwt:seller');
+    Route::post('/listings/{lid}/batches', [ListingController::class, 'addBatch'])->middleware('auth.jwt:seller')->whereNumber('lid');
     Route::get('/my/inventory', [ListingController::class, 'inventory']);
     Route::get('/listings', [ListingController::class, 'search']);
 
