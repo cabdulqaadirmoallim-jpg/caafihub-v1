@@ -112,6 +112,18 @@ class SupabaseAuthTest extends TestCase
         $this->login('x@x.so')->assertStatus(503);
     }
 
+    public function test_expired_tokens_and_wrong_audience_are_rejected(): void
+    {
+        $this->register('claims@x.so')->assertStatus(201);
+        $sid = $this->supabase->idFor('claims@x.so');
+        foreach ([['exp' => time() - 120], ['aud' => 'anon'], ['iss' => 'https://invalid.example/auth/v1']] as $claims) {
+            $token = $this->supabase->token($sid, $claims);
+            $this->getJson('/me', ['Authorization' => "Bearer $token"])->assertStatus(401);
+        }
+        $this->getJson('/me')->assertStatus(401);
+        $this->getJson('/admin/orgs', ['Authorization' => 'Bearer ' . $this->supabase->token($sid)])->assertStatus(403);
+    }
+
     public function test_signing_key_rotation_is_picked_up(): void
     {
         $this->register('k@x.so')->assertStatus(201);
