@@ -35,6 +35,7 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{oid}', [OrderController::class, 'show'])->whereNumber('oid');
+    Route::get('/orders/{oid}/reorder', [OrderController::class, 'reorder'])->whereNumber('oid');
     Route::post('/orders/{oid}/status', [OrderController::class, 'status'])->whereNumber('oid');
 });
 

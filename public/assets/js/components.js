@@ -81,7 +81,7 @@ document.addEventListener('alpine:init', function () {
             out.push({ id: 'pharmacy', org_type: 'retailer', kind: 'pharmacy', icon: 'pill' });
             out.push({ id: 'clinic', org_type: 'retailer', kind: 'clinic', icon: 'clinic' });
           } else {
-            out.push({ id: ty, org_type: ty, kind: '', icon: ty === 'customer' ? 'user' : (ty === 'wholesaler' ? 'box' : (ty === 'distributor' ? 'truck' : 'store')) });
+            out.push({ id: ty, org_type: ty, kind: '', icon: ty === 'customer' ? 'user' : (ty === 'wholesaler' ? 'box' : (ty === 'distributor' ? 'truck' : 'factory')) });
           }
         });
         return out;
@@ -185,6 +185,16 @@ document.addEventListener('alpine:init', function () {
         this.sync();
         app().toast(tr('cart.added', { name: l.name }));
       },
+      // Fill the cart from "Order again" (one seller per order, so one seller per cart still holds).
+      reorder(r) {
+        if (cart.lines().length && cart.state().seller_org_id !== r.items[0].seller_org_id
+            && !confirm(tr('cart.switch_seller', { seller: cart.state().seller_name }))) return;
+        cart.clear();
+        r.items.forEach(function (it) { if (cart.add(it).ok) cart.setQty(it.id, it.qty); });
+        this.sync();
+        this.cartOpen = true;
+        if (r.unavailable.length) app().toast(tr('orders.reorder_missing', { names: r.unavailable.join(', ') }), 'err');
+      },
       setQty(id, v) { cart.setQty(id, v); this.sync(); },
       step(id, d, cur) { cart.setQty(id, cur + d); this.sync(); },
       remove(id) { cart.remove(id); this.sync(); if (!this.count) this.cartOpen = false; },
@@ -240,6 +250,17 @@ document.addEventListener('alpine:init', function () {
           await this.load();
           if (this.detail && this.detail.id === id) await this.open(id);
           window.dispatchEvent(new CustomEvent('ch-stock')); // a cancel restocks batches
+        } catch (e) { fail(e); } finally { this.busy = false; }
+      },
+      // "Order again": today's stock and prices for the same items, sent to the shop's cart.
+      async reorder(id) {
+        this.busy = true;
+        try {
+          const r = await CH.api('GET', '/orders/' + id + '/reorder');
+          if (!r.items.length) { app().toast(tr('orders.reorder_none'), 'err'); return; }
+          this.detail = null;
+          window.dispatchEvent(new CustomEvent('ch-goto', { detail: app().org.org_type === 'customer' ? 'shop' : 'buy' }));
+          window.dispatchEvent(new CustomEvent('ch-reorder', { detail: r }));
         } catch (e) { fail(e); } finally { this.busy = false; }
       },
       steps: ['placed', 'confirmed', 'shipped', 'delivered'],

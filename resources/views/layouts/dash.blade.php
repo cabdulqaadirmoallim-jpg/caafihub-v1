@@ -10,7 +10,11 @@
 
   <header class="topbar">
     <a class="brand" href="{{ $home }}"><span class="logo"><svg class="ico"><use href="#i-clinic"/></svg></span> CaafiHub</a>
-    <span class="chip role-chip" x-text="$store.i.t('chip.{{ $chip }}')"></span>
+    @if ($chip === 'seller'){{-- suppliers: show the real type (wholesaler / distributor / manufacturer) --}}
+      <span class="chip role-chip" x-text="$store.app.org ? $store.i.t('type.' + $store.app.org.org_type) : $store.i.t('chip.seller')"></span>
+    @else
+      <span class="chip role-chip" x-text="$store.i.t('chip.{{ $chip }}')"></span>
+    @endif
     <div class="spacer"></div>
     <span class="org-name" x-show="$store.app.org" x-text="$store.app.org ? $store.app.org.name : ''"></span>
     @include('partials.lang')

@@ -46,15 +46,16 @@ class UiSupportTest extends TestCase
     {
         $r = $this->getJson('/meta/org-types')->assertStatus(200);
         $types = $r->json('org_types');
-        $this->assertEqualsCanonicalizing(['customer', 'retailer', 'wholesaler', 'distributor'], $types);
-        $this->assertNotContains('manufacturer', $types); // V2, switched off
+        $this->assertEqualsCanonicalizing(['customer', 'retailer', 'wholesaler', 'distributor', 'manufacturer'], $types);
         $this->assertSame(['pharmacy', 'clinic'], $r->json('business_kinds'));
 
-        // switching a V2 link on makes the type registrable: data change, not code change
+        // switching off every manufacturer link closes manufacturer sign-up: data change, not code change
         $h = $this->admin();
-        $this->postJson('/admin/trade-relationships',
-            ['seller_type' => 'manufacturer', 'buyer_type' => 'distributor', 'enabled' => true], $h)->assertStatus(200);
-        $this->assertContains('manufacturer', $this->getJson('/meta/org-types')->json('org_types'));
+        foreach (['distributor', 'wholesaler'] as $buyer) {
+            $this->postJson('/admin/trade-relationships',
+                ['seller_type' => 'manufacturer', 'buyer_type' => $buyer, 'enabled' => false], $h)->assertStatus(200);
+        }
+        $this->assertNotContains('manufacturer', $this->getJson('/meta/org-types')->json('org_types'));
     }
 
     // ---------- clinic = retailer with a profile label ----------
@@ -92,13 +93,18 @@ class UiSupportTest extends TestCase
         [, $cust] = $this->register('customer', 'c@x.so');
         [, $wh] = $this->register('wholesaler', 'w@x.so');
         $this->assertEquals(['can_sell' => false, 'can_buy' => true], $this->getJson('/me', $cust)->json('capabilities'));
-        $this->assertEquals(['can_sell' => true, 'can_buy' => false], $this->getJson('/me', $wh)->json('capabilities'));
+        // wholesalers buy from distributors and manufacturers => the supplier UI shows its Buy tab
+        $this->assertEquals(['can_sell' => true, 'can_buy' => true], $this->getJson('/me', $wh)->json('capabilities'));
+        [, $mfr] = $this->register('manufacturer', 'm@x.so');
+        $this->assertEquals(['can_sell' => true, 'can_buy' => false], $this->getJson('/me', $mfr)->json('capabilities'));
 
-        // V2: distributor -> wholesaler enabled => the wholesaler UI gets its Buy tab
+        // switching both supplier links off removes the wholesaler's Buy tab
         $h = $this->admin();
-        $this->postJson('/admin/trade-relationships',
-            ['seller_type' => 'distributor', 'buyer_type' => 'wholesaler', 'enabled' => true], $h)->assertStatus(200);
-        $this->assertTrue($this->getJson('/me', $wh)->json('capabilities.can_buy'));
+        foreach (['distributor', 'manufacturer'] as $seller) {
+            $this->postJson('/admin/trade-relationships',
+                ['seller_type' => $seller, 'buyer_type' => 'wholesaler', 'enabled' => false], $h)->assertStatus(200);
+        }
+        $this->assertFalse($this->getJson('/me', $wh)->json('capabilities.can_buy'));
 
         $this->assertEquals(['can_sell' => false, 'can_buy' => false],
             $this->getJson('/me', $h)->json('capabilities')); // admin has no organization
@@ -116,7 +122,9 @@ class UiSupportTest extends TestCase
             $map["{$r['seller_type']}>{$r['buyer_type']}"] = $r['enabled'];
         }
         $this->assertSame(1, $map['wholesaler>retailer']);
-        $this->assertSame(0, $map['manufacturer>wholesaler']);
+        $this->assertSame(1, $map['manufacturer>wholesaler']);
+        $this->assertSame(1, $map['manufacturer>distributor']);
+        $this->assertSame(1, $map['distributor>wholesaler']);
 
         [, $cust] = $this->register('customer', 'c2@x.so');
         $this->getJson('/admin/trade-relationships', $cust)->assertStatus(403);
