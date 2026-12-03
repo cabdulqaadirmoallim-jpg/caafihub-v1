@@ -257,3 +257,12 @@ test('place names mirror the server rule (2-60 characters after trimming)', () =
   assert.ok(!CH.placeOk('x'.repeat(61)));
   assert.ok(CH.placeOk('x'.repeat(60)));
 });
+
+test('phone rule is shared by delivery and driver; event times are shown short', () => {
+  assert.ok(CH.phoneOk('+252 61 234 5678'));
+  assert.ok(!CH.phoneOk('61-ABC'));
+  assert.ok(CH.deliveryOk('Hodan district', '0612345678'));
+  assert.equal(CH.shortTime(''), '');
+  assert.equal(CH.shortTime('garbage'), '');
+  assert.match(CH.shortTime('2026-12-03 14:05:09'), /^\d{1,2} (Dec|Nov) \d{2}:\d{2}$/); // local time zone of the test machine
+});

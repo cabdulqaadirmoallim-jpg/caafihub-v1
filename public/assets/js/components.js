@@ -256,7 +256,7 @@ document.addEventListener('alpine:init', function () {
   // ---------- orders (buyer and seller side) ----------
   Alpine.data('orders', function () {
     return {
-      rows: [], loading: true, filter: 'all', status: '', detail: null, busy: false,
+      rows: [], loading: true, filter: 'all', status: '', detail: null, busy: false, driver: { name: '', phone: '' },
       async init() { await this.load(); },
       async load() {
         try { this.rows = await CH.api('GET', '/orders'); } catch (e) { fail(e); } finally { this.loading = false; }
@@ -275,6 +275,7 @@ document.addEventListener('alpine:init', function () {
           const o = await CH.api('GET', '/orders/' + id);
           o.role = CH.roleIn(o, app().org.id);
           this.detail = o;
+          this.driver = { name: o.driver_name || '', phone: o.driver_phone || '' };
         } catch (e) { fail(e); }
       },
       async act(id, to) {
@@ -289,6 +290,23 @@ document.addEventListener('alpine:init', function () {
         } catch (e) { fail(e); } finally { this.busy = false; }
       },
       get today() { return CH.env.today(); },
+      // time a step happened ("3 Dec 14:05"), from the order's event log; '' if not recorded
+      when(step) {
+        const evs = (this.detail && this.detail.events) || [];
+        let ev = null;
+        for (let i = evs.length - 1; i >= 0; i--) if (evs[i].kind === step) { ev = evs[i]; break; }
+        return ev ? CH.shortTime(ev.created_at) : '';
+      },
+      async setDriver(id) {
+        const name = this.driver.name.trim();
+        if (name.length < 2 || !CH.phoneOk(this.driver.phone)) { app().toast(tr('track.err_driver'), 'err'); return; }
+        this.busy = true;
+        try {
+          await CH.api('POST', '/orders/' + id + '/driver', { driver_name: name, driver_phone: this.driver.phone.trim() });
+          app().toast(tr('track.saved'));
+          await this.open(id);
+        } catch (e) { fail(e); } finally { this.busy = false; }
+      },
       async markPaid(id) {
         if (!confirm(tr('orders.confirm_paid'))) return;
         this.busy = true;

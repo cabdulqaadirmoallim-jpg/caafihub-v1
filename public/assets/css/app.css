@@ -283,3 +283,9 @@ input:focus, select:focus, textarea:focus {
 .candidate { align-items: center; gap: 10px; }
 small.block { display: block; }
 
+/* delivery tracking */
+.timeline li .when { display: block; font-size: .7rem; font-weight: 400; color: var(--muted); min-height: 1em; }
+.driver-card { display: flex; align-items: center; gap: 12px; border-color: var(--primary); background: var(--primary-soft); }
+.driver-form { padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+strong.block { display: block; }
+
