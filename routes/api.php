@@ -11,8 +11,13 @@ use Illuminate\Support\Facades\Route;
 // Same URLs as the Flask API (no /api prefix — see bootstrap/app.php).
 
 // auth
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login']);
+// Authentication endpoints are intentionally rate-limited to reduce credential stuffing
+// and automated account creation. Limits are per client IP; proxy trust must be configured
+// correctly in production so forwarded headers cannot be spoofed.
+Route::middleware('throttle:5,1')->group(function () {
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/login', [AuthController::class, 'login']);
+});
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
 
 // public helper for the sign-up UI
