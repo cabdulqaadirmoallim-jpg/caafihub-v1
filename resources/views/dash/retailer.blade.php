@@ -4,6 +4,7 @@
     ['id' => 'buy',    'icon' => 'search'],
     ['id' => 'sell',   'icon' => 'box'],
     ['id' => 'orders', 'icon' => 'receipt'],
+    ['id' => 'credit', 'icon' => 'wallet'],
   ],
 ])
 
@@ -11,4 +12,5 @@
   <section x-show="tab === 'buy'">@include('partials.shop')</section>
   <section x-show="tab === 'sell'">@include('partials.inventory')</section>
   <section x-show="tab === 'orders'">@include('partials.orders')</section>
+  <section x-show="tab === 'credit'">@include('partials.credit')</section>
 @endsection

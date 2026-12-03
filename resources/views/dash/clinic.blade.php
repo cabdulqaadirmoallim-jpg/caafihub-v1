@@ -4,10 +4,12 @@
   'tabs' => [
     ['id' => 'buy',    'icon' => 'search'],
     ['id' => 'orders', 'icon' => 'receipt'],
+    ['id' => 'credit', 'icon' => 'wallet'],
   ],
 ])
 
 @section('panels')
   <section x-show="tab === 'buy'">@include('partials.shop')</section>
   <section x-show="tab === 'orders'">@include('partials.orders')</section>
+  <section x-show="tab === 'credit'">@include('partials.credit')</section>
 @endsection

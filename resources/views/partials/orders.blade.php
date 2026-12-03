@@ -29,6 +29,7 @@
           <span class="grow" x-text="o.my_role === 'buyer' ? o.seller_name : o.buyer_name"></span>
           <span class="badge" x-show="both" x-text="$store.i.t('role.' + o.my_role)"></span>
           <span class="badge" x-bind:class="'status-' + o.status" x-text="$store.i.t('status.' + o.status)"></span>
+          <span class="badge status-cancelled" x-show="o.payment_method === 'credit' && !o.paid_at && o.status !== 'cancelled' && o.due_date < today" x-text="$store.i.t('credit.overdue')"></span>
           <strong x-text="$store.i.money(o.total_cents)"></strong>
           <span class="muted small hide-sm" x-text="o.created_at"></span>
         </button>
@@ -62,6 +63,13 @@
             <div><dt x-text="$store.i.t('orders.buyer')"></dt><dd x-text="detail.buyer_name"></dd></div>
             <div><dt x-text="$store.i.t('orders.seller')"></dt><dd x-text="detail.seller_name"></dd></div>
             <div><dt x-text="$store.i.t('cart.pay')"></dt><dd x-text="$store.i.t('pay.' + detail.payment_method)"></dd></div>
+            <div x-show="detail.payment_method === 'credit'"><dt x-text="$store.i.t('orders.due')"></dt>
+              <dd>
+                <span x-text="detail.due_date"></span>
+                <span class="badge status-delivered" x-show="detail.paid_at" x-text="$store.i.t('orders.paid')"></span>
+                <span class="badge status-cancelled" x-show="!detail.paid_at && detail.status !== 'cancelled' && detail.due_date < today" x-text="$store.i.t('credit.overdue')"></span>
+              </dd>
+            </div>
             <div x-show="detail.delivery_address"><dt x-text="$store.i.t('cart.address')"></dt><dd x-text="detail.delivery_address"></dd></div>
             <div x-show="detail.delivery_phone"><dt x-text="$store.i.t('cart.phone')"></dt><dd><a x-bind:href="'tel:' + (detail.delivery_phone || '').replace(/[ -]/g, '')" x-text="detail.delivery_phone"></a></dd></div>
             <div><dt x-text="$store.i.t('orders.placed_at')"></dt><dd x-text="detail.created_at"></dd></div>
@@ -83,6 +91,9 @@
           </table>
           <div class="row between total-row"><span x-text="$store.i.t('cart.total')"></span><strong class="price lg" x-text="$store.i.money(detail.total_cents)"></strong></div>
 
+          <button type="button" class="btn primary block" x-show="detail.role === 'seller' && detail.payment_method === 'credit' && !detail.paid_at && detail.status !== 'cancelled'" x-bind:disabled="busy" x-on:click="markPaid(detail.id)">
+            <svg class="ico"><use href="#i-check"/></svg><span x-text="$store.i.t('orders.mark_paid')"></span>
+          </button>
           <button type="button" class="btn block" x-show="detail.role === 'buyer'" x-bind:disabled="busy" x-on:click="reorder(detail.id)">
             <svg class="ico"><use href="#i-repeat"/></svg><span x-text="$store.i.t('orders.reorder')"></span>
           </button>

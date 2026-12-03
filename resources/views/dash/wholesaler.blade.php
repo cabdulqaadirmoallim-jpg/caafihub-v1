@@ -6,6 +6,7 @@
     ['id' => 'sell',   'icon' => 'box'],
     ['id' => 'orders', 'icon' => 'receipt'],
     ['id' => 'buy',    'icon' => 'search', 'if' => '$store.app.caps.can_buy'],
+    ['id' => 'credit', 'icon' => 'wallet'],
   ],
 ])
 
@@ -15,4 +16,5 @@
   <section x-show="tab === 'buy'">
     <template x-if="$store.app.caps.can_buy">@include('partials.shop')</template>
   </section>
+  <section x-show="tab === 'credit'">@include('partials.credit')</section>
 @endsection

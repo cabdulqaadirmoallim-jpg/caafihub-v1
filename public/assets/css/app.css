@@ -270,3 +270,16 @@ input:focus, select:focus, textarea:focus {
 .location-card { border-color: var(--primary); background: var(--primary-soft); }
 .location-card > .row { gap: 10px; align-items: flex-start; }
 
+/* business credit */
+.credit-card { display: flex; flex-direction: column; gap: 8px; }
+.credit-card.off { opacity: .7; }
+.credit-card.late { border-color: #dc2626; }
+.facts.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.facts.three dd { margin: 0; font-weight: 700; }
+.facts.three dd.ok { color: var(--primary); }
+.facts.three dd.bad { color: #dc2626; }
+.meter-bar { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; background: var(--primary); }
+.candidate { align-items: center; gap: 10px; }
+small.block { display: block; }
+

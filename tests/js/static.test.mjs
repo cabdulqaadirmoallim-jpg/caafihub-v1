@@ -43,7 +43,7 @@ const ORG = ['customer', 'retailer', 'wholesaler', 'distributor', 'manufacturer'
 const KINDS = ['customer', 'pharmacy', 'clinic', 'wholesaler', 'distributor', 'manufacturer'];
 const DYNAMIC = {
   'type.': ORG, 'status.': ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'], 'role.': ['buyer', 'seller'],
-  'pay.': ['cod', 'mobile_money'], 'act.': ['confirmed', 'shipped', 'delivered', 'cancelled', 'verify', 'reinstate', 'reject', 'suspend'],
+  'pay.': ['cod', 'mobile_money', 'credit'], 'act.': ['confirmed', 'shipped', 'delivered', 'cancelled', 'verify', 'reinstate', 'reject', 'suspend'],
   'shelf.': ['ok', 'near', 'expired'], 'land.': KINDS, 'reg.d_': KINDS, 'cart.err_': ['one_seller', 'moq_gt_stock'],
   'cart.issue_': ['moq', 'stock', 'rx'], 'admin.': ['pending', 'verified', 'suspended'], 'err.': [],
   'pending.': ['pending', 'pending_d', 'suspended', 'suspended_d'],
@@ -93,7 +93,7 @@ test('every fixed server error message is translated (so + en)', () => {
   const samples = ['wholesaler accounts cannot sell', 'customer accounts cannot buy from wholesaler accounts', 'X: minimum order is 5',
     'X: not enough stock', 'X is not available', 'X requires a prescription; buy it through a pharmacy',
     'cannot change status from placed to shipped', 'only the buyer can do this', 'medicine_id must be an integer', 'qty must be >= 1',
-    "payment_method must be one of ('cod', 'mobile_money')"];
+    "payment_method must be one of ('cod', 'mobile_money', 'credit')"];
   for (const s of samples) for (const l of ['en', 'so']) assert.notEqual(CH.errorText(s, l), s, `pattern missing: ${s}`);
 });
 

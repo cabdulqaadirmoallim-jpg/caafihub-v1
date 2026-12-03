@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const en = {
-    'common.loading': 'Loading…', 'common.close': 'Close', 'common.remove': 'Remove', 'common.cancel': 'Cancel',
+    'common.loading': 'Loading…', 'common.edit': 'Edit', 'common.close': 'Close', 'common.remove': 'Remove', 'common.cancel': 'Cancel',
     'common.save': 'Save', 'common.back': 'Back', 'common.next': 'Next', 'common.logout': 'Log out',
     'common.language': 'Language', 'common.yes': 'Yes', 'common.no': 'No',
 
@@ -40,14 +40,14 @@
     'f.pw_help': 'At least 8 characters. Mix upper/lower case, numbers and symbols to make it stronger.', 'f.type': 'Type',
 
     'chip.customer': 'Customer', 'chip.pharmacy': 'Pharmacy', 'chip.clinic': 'Clinic', 'chip.wholesaler': 'Wholesaler / Distributor', 'chip.seller': 'Supplier', 'chip.admin': 'Admin',
-    'tab.shop': 'Shop', 'tab.orders': 'Orders', 'tab.buy': 'Buy', 'tab.sell': 'Sell', 'tab.overview': 'Overview',
+    'tab.shop': 'Shop', 'tab.credit': 'Credit', 'tab.orders': 'Orders', 'tab.buy': 'Buy', 'tab.sell': 'Sell', 'tab.overview': 'Overview',
     'tab.orgs': 'Businesses', 'tab.trade': 'Trade map', 'tab.medicines': 'Medicines',
     'type.customer': 'Customer', 'type.retailer': 'Retailer', 'type.wholesaler': 'Wholesaler', 'type.distributor': 'Distributor', 'type.manufacturer': 'Manufacturer',
     'role.buyer': 'Buyer', 'role.seller': 'Seller',
     'status.placed': 'Placed', 'status.confirmed': 'Confirmed', 'status.shipped': 'Shipped', 'status.delivered': 'Delivered', 'status.cancelled': 'Cancelled',
     'act.confirmed': 'Confirm', 'act.shipped': 'Mark shipped', 'act.delivered': 'Confirm delivery', 'act.cancelled': 'Cancel order',
     'act.verify': 'Verify', 'act.reinstate': 'Reinstate', 'act.reject': 'Reject', 'act.suspend': 'Suspend',
-    'pay.cod': 'Cash on delivery', 'pay.mobile_money': 'Mobile money',
+    'pay.cod': 'Cash on delivery', 'pay.mobile_money': 'Mobile money', 'pay.credit': 'Pay later (credit)',
     'shelf.ok': 'Sellable', 'shelf.near': 'Near expiry ({n} days) — not sold', 'shelf.expired': 'Expired',
 
     'shop.search_ph': 'Search medicines…', 'shop.area_ph': 'Area: district or city', 'shop.empty': 'No listings found.', 'shop.stock': 'In stock: {n}', 'shop.moq': 'Minimum order: {n}',
@@ -62,7 +62,14 @@
     'cart.issue_moq': '{name}: minimum {min}', 'cart.issue_stock': '{name}: not enough stock', 'cart.issue_rx': '{name} needs a prescription.',
 
     'orders.all': 'All', 'orders.buying': 'Buying', 'orders.selling': 'Selling', 'orders.status': 'Status', 'orders.any_status': 'Any status',
-    'orders.empty': 'No orders yet.', 'orders.reorder': 'Order again', 'orders.reorder_none': 'None of these items are available right now.', 'orders.reorder_missing': 'Not available now: {names}', 'orders.order': 'Order', 'orders.buyer': 'Buyer', 'orders.seller': 'Seller', 'orders.placed_at': 'Placed',
+    'orders.empty': 'No orders yet.', 'orders.due': 'Payment due', 'orders.paid': 'Paid', 'orders.mark_paid': 'Mark as paid', 'orders.confirm_paid': 'Confirm you have received full payment for this order?',
+    'cart.credit_info': 'Available: {amount} · pay within {n} days', 'cart.credit_short': 'Not enough credit left for this order.', 'cart.credit_overdue': 'You have an overdue payment with this seller.',
+    'credit.empty': 'No credit yet. When a supplier gives you credit, you can pay later. You can also give credit to businesses you sell to.',
+    'credit.received': 'Credit from your suppliers', 'credit.given': 'Credit you give', 'credit.given_d': 'Trusted business buyers can order now and pay later, up to the limit you set.',
+    'credit.limit': 'Credit limit', 'credit.owed': 'You owe', 'credit.owed_to_you': 'Owed to you', 'credit.available': 'Available', 'credit.overdue': 'Overdue',
+    'credit.overdue_buyer': 'Overdue: {amount}. Pay it to keep buying on credit.', 'credit.terms': 'Pay within {n} days', 'credit.terms_label': 'Payment terms',
+    'credit.days': '{n} days', 'credit.paused': 'Paused', 'credit.active': 'Credit is on', 'credit.give': 'Give credit',
+    'credit.limit_help': 'The most this business can owe you at one time.', 'credit.err_limit': 'Enter a credit limit, e.g. 500 or 500.00.', 'credit.saved': 'Credit saved.', 'orders.reorder': 'Order again', 'orders.reorder_none': 'None of these items are available right now.', 'orders.reorder_missing': 'Not available now: {names}', 'orders.order': 'Order', 'orders.buyer': 'Buyer', 'orders.seller': 'Seller', 'orders.placed_at': 'Placed',
     'orders.qty': 'Qty', 'orders.line': 'Amount', 'orders.confirm_cancel': 'Cancel this order? The stock will be returned.', 'orders.updated': 'Order updated',
 
     'inv.shelf_note': 'Batches with fewer than {n} days to expiry are not sold.', 'inv.new_listing': 'New listing', 'inv.find_medicine': 'Find a medicine',
@@ -97,6 +104,17 @@
     'err.delivery_address is required (5-300 characters)': 'Enter a delivery address (5-300 characters).',
     'err.delivery_phone must be a valid phone number': 'Enter a valid phone number.',
     'err.Too many attempts. Try again later.': 'Too many attempts. Wait a minute and try again.',
+    'err.only businesses can buy on credit': 'Only businesses can buy on credit.',
+    'err.no credit line with this seller': 'This seller has not given you credit. Choose another payment method.',
+    'err.credit limit exceeded': 'This order is more than your available credit with this seller.',
+    'err.you have overdue credit with this seller': 'You have an overdue payment with this seller. Pay it first to buy on credit again.',
+    'err.only credit orders can be marked paid': 'Only pay-later orders can be marked paid.',
+    'err.a cancelled order cannot be marked paid': 'A cancelled order cannot be marked paid.',
+    'err.order is already paid': 'This order is already marked paid.',
+    'err.limit_cents is too large': 'That credit limit is too large.',
+    'err.terms_days must be between 7 and 120': 'Payment terms must be 7 to 120 days.',
+    'err.buyer not found': 'Business not found.',
+    'err.credit can only be given to businesses you sell to': 'You can only give credit to businesses you sell to.',
     'err.city and district must be 2-60 characters': 'Enter the city and district (2-60 characters each).',
     'err.no organization': 'This account has no business.',
     'err.Login service unavailable. Try again.': 'Login is not available right now. Try again in a moment.',
@@ -116,7 +134,7 @@
   };
 
   const so = {
-    'common.loading': 'Waa la rarayaa…', 'common.close': 'Xidh', 'common.remove': 'Ka saar', 'common.cancel': 'Jooji',
+    'common.loading': 'Waa la rarayaa…', 'common.edit': 'Wax ka beddel', 'common.close': 'Xidh', 'common.remove': 'Ka saar', 'common.cancel': 'Jooji',
     'common.save': 'Keydi', 'common.back': 'Dib', 'common.next': 'Xiga', 'common.logout': 'Ka bax',
     'common.language': 'Luqad', 'common.yes': 'Haa', 'common.no': 'Maya',
 
@@ -151,14 +169,14 @@
     'f.pw_help': 'Ugu yaraan 8 xaraf. Isku dar xarfo waaweyn iyo yaryar, lambarro iyo calaamado si uu u xoogaysto.', 'f.type': 'Nooca',
 
     'chip.customer': 'Macmiil', 'chip.pharmacy': 'Farmasi', 'chip.clinic': 'Rug caafimaad', 'chip.wholesaler': 'Wholesaler / Distributor', 'chip.seller': 'Alaab-qeybiye', 'chip.admin': 'Maamule',
-    'tab.shop': 'Dukaan', 'tab.orders': 'Dalabyo', 'tab.buy': 'Iibso', 'tab.sell': 'Iibi', 'tab.overview': 'Guudmar',
+    'tab.shop': 'Dukaan', 'tab.credit': 'Deyn', 'tab.orders': 'Dalabyo', 'tab.buy': 'Iibso', 'tab.sell': 'Iibi', 'tab.overview': 'Guudmar',
     'tab.orgs': 'Ganacsiyo', 'tab.trade': 'Khariidadda ganacsiga', 'tab.medicines': 'Dawooyin',
     'type.customer': 'Macmiil', 'type.retailer': 'Retailer', 'type.wholesaler': 'Wholesaler', 'type.distributor': 'Distributor', 'type.manufacturer': 'Soo saare',
     'role.buyer': 'Iibsade', 'role.seller': 'Iibiye',
     'status.placed': 'La dalbaday', 'status.confirmed': 'La xaqiijiyay', 'status.shipped': 'La diray', 'status.delivered': 'La gaarsiiyay', 'status.cancelled': 'La joojiyay',
     'act.confirmed': 'Xaqiiji', 'act.shipped': 'Calaamadi la diray', 'act.delivered': 'Xaqiiji helitaanka', 'act.cancelled': 'Jooji dalabka',
     'act.verify': 'Xaqiiji', 'act.reinstate': 'Dib u celi', 'act.reject': 'Diid', 'act.suspend': 'Hakad',
-    'pay.cod': 'Lacag marka la gaarsiiyo (COD)', 'pay.mobile_money': 'Lacagta mobile-ka (Mobile money)',
+    'pay.cod': 'Lacag marka la gaarsiiyo (COD)', 'pay.mobile_money': 'Lacagta mobile-ka (Mobile money)', 'pay.credit': 'Bixi dambe (deyn)',
     'shelf.ok': 'La iibin karaa', 'shelf.near': 'Dhaw dhicitaanka ({n} maalmood) — lama iibiyo', 'shelf.expired': 'Dhacay',
 
     'shop.search_ph': 'Raadi dawo…', 'shop.area_ph': 'Goob: degmo ama magaalo', 'shop.empty': 'Liis lama helin.', 'shop.stock': 'Bakhaarka: {n}', 'shop.moq': 'Dalabka ugu yar: {n}',
@@ -173,7 +191,14 @@
     'cart.issue_moq': '{name}: ugu yaraan {min}', 'cart.issue_stock': '{name}: bakhaarku kuma filna', 'cart.issue_rx': '{name} waxay u baahan tahay warqad dhakhtar.',
 
     'orders.all': 'Dhammaan', 'orders.buying': 'Iibsasho', 'orders.selling': 'Iib', 'orders.status': 'Xaalad', 'orders.any_status': 'Xaalad kasta',
-    'orders.empty': 'Weli dalab ma jiro.', 'orders.reorder': 'Mar kale dalbo', 'orders.reorder_none': 'Alaabtan midna hadda lama heli karo.', 'orders.reorder_missing': 'Hadda lama heli karo: {names}', 'orders.order': 'Dalab', 'orders.buyer': 'Iibsade', 'orders.seller': 'Iibiye', 'orders.placed_at': 'La dalbaday',
+    'orders.empty': 'Weli dalab ma jiro.', 'orders.due': 'Waqtiga bixinta', 'orders.paid': 'La bixiyay', 'orders.mark_paid': 'Calaamadi inuu bixiyay', 'orders.confirm_paid': 'Ma hubtaa inaad heshay lacagta dalabkan oo dhan?',
+    'cart.credit_info': 'Bannaan: {amount} · bixi {n} maalmood gudahood', 'cart.credit_short': 'Deyn kugu filan kuuma harin dalabkan.', 'cart.credit_overdue': 'Lacag waqtigeedii dhaaftay ayaad ku leedahay iibiyahan.',
+    'credit.empty': 'Weli deyn ma jirto. Marka alaab-qeybiye ku siiyo deyn, waad bixin kartaa dambe. Adiguna deyn waxaad siin kartaa ganacsiyada aad wax u iibiso.',
+    'credit.received': 'Deynta alaab-qeybiyayaashaada', 'credit.given': 'Deynta aad bixiso', 'credit.given_d': 'Ganacsiyada aad aaminsan tahay hadda way dalban karaan, dambena way bixin karaan, ilaa xadka aad dejiso.',
+    'credit.limit': 'Xadka deynta', 'credit.owed': 'Waxaad ku leedahay', 'credit.owed_to_you': 'Waxaa laguu leeyahay', 'credit.available': 'Bannaan', 'credit.overdue': 'Waqtigii dhaafay',
+    'credit.overdue_buyer': 'Waqtigii dhaafay: {amount}. Bixi si aad deyn ugu iibsato.', 'credit.terms': 'Bixi {n} maalmood gudahood', 'credit.terms_label': 'Muddada bixinta',
+    'credit.days': '{n} maalmood', 'credit.paused': 'La hakiyay', 'credit.active': 'Deyntu way shaqeysaa', 'credit.give': 'Sii deyn',
+    'credit.limit_help': 'Inta ugu badan ee ganacsigani kugu yeelan karo hal mar.', 'credit.err_limit': 'Geli xadka deynta, tusaale 500 ama 500.00.', 'credit.saved': 'Deynta waa la keydiyay.', 'orders.reorder': 'Mar kale dalbo', 'orders.reorder_none': 'Alaabtan midna hadda lama heli karo.', 'orders.reorder_missing': 'Hadda lama heli karo: {names}', 'orders.order': 'Dalab', 'orders.buyer': 'Iibsade', 'orders.seller': 'Iibiye', 'orders.placed_at': 'La dalbaday',
     'orders.qty': 'Tirada', 'orders.line': 'Qiimaha', 'orders.confirm_cancel': 'Ma joojinaysaa dalabkan? Bakhaarka dib ayaa loo celinayaa.', 'orders.updated': 'Dalabka waa la cusboonaysiiyay',
 
     'inv.shelf_note': 'Batch-yada ka yar {n} maalmood dhicitaanka lama iibiyo.', 'inv.new_listing': 'Liis cusub', 'inv.find_medicine': 'Raadi dawo',
@@ -208,6 +233,17 @@
     'err.delivery_address is required (5-300 characters)': 'Geli cinwaanka gaarsiinta (5-300 xaraf).',
     'err.delivery_phone must be a valid phone number': 'Geli lambar taleefan oo sax ah.',
     'err.Too many attempts. Try again later.': 'Isku day badan. Daqiiqad sug, kadibna mar kale isku day.',
+    'err.only businesses can buy on credit': 'Ganacsiyada oo keliya ayaa deyn ku iibsan kara.',
+    'err.no credit line with this seller': 'Iibiyahan deyn kuuma oggolaan. Dooro hab kale oo lacag bixin.',
+    'err.credit limit exceeded': 'Dalabkani wuu ka badan yahay deynta kuu bannaan ee iibiyahan.',
+    'err.you have overdue credit with this seller': 'Lacag waqtigeedii dhaaftay ayaad ku leedahay iibiyahan. Marka hore bixi si aad mar kale deyn ugu iibsato.',
+    'err.only credit orders can be marked paid': 'Dalabyada deynta oo keliya ayaa la calaamadin karaa inay bixiyeen.',
+    'err.a cancelled order cannot be marked paid': 'Dalab la joojiyay lama calaamadin karo inuu bixiyay.',
+    'err.order is already paid': 'Dalabkan horay ayaa loo calaamadiyay inuu bixiyay.',
+    'err.limit_cents is too large': 'Xadka deyntaasi aad buu u weyn yahay.',
+    'err.terms_days must be between 7 and 120': 'Muddada bixintu waa inay ahaataa 7 ilaa 120 maalmood.',
+    'err.buyer not found': 'Ganacsigan lama helin.',
+    'err.credit can only be given to businesses you sell to': 'Deyn waxaad siin kartaa oo keliya ganacsiyada aad wax u iibiso.',
     'err.city and district must be 2-60 characters': 'Geli magaalada iyo degmada (2-60 xaraf midkiiba).',
     'err.no organization': 'Akoonkan ganacsi kuma xirna.',
     'err.Login service unavailable. Try again.': 'Gelitaanku hadda ma shaqeynayo. Mar kale isku day wax yar kadib.',
