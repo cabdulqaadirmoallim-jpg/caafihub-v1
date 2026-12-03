@@ -125,7 +125,7 @@ SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_ANON_KEY=<publishable / anon key>
 SUPABASE_SERVICE_ROLE_KEY=<secret / service_role key>   # server only, never in the browser
 ```
-In the Supabase dashboard, turn **off** public sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up"):
+In the Supabase dashboard's Auth settings, turn **off** the option that allows new users to sign up:
 all accounts are created through this app, which uses the admin API and is not affected by that switch.
 `CAAFIHUB_SECRET` is no longer used; tokens issued before the switch stop working and users log in again once.
 
