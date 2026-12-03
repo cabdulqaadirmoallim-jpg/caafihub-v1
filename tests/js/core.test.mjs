@@ -248,3 +248,12 @@ test('login stores the token and returns /me', async () => {
   assert.equal(me.org.org_type, 'customer');
   assert.deepEqual(calls, [['POST', '/auth/login'], ['GET', '/me']]);
 });
+
+test('place names mirror the server rule (2-60 characters after trimming)', () => {
+  assert.ok(CH.placeOk('Hodan'));
+  assert.ok(CH.placeOk('  Mogadishu  '));
+  assert.ok(!CH.placeOk(''));
+  assert.ok(!CH.placeOk(' H '));
+  assert.ok(!CH.placeOk('x'.repeat(61)));
+  assert.ok(CH.placeOk('x'.repeat(60)));
+});

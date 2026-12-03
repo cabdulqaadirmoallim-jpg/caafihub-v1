@@ -101,6 +101,21 @@ final class Input
     }
 
     /**
+     * Optional place name (city or district): trimmed, inner whitespace collapsed; '' -> null; otherwise 2-60 chars.
+     */
+    public static function place(array $d, string $key): ?string
+    {
+        $v = preg_replace('/\s+/u', ' ', self::strip(self::str($d, $key))) ?? '';
+        if ($v === '') {
+            return null;
+        }
+        if (mb_strlen($v) < 2 || mb_strlen($v) > 60) {
+            throw new ApiError('city and district must be 2-60 characters');
+        }
+        return $v;
+    }
+
+    /**
      * ILIKE pattern for a substring search: % _ and \ in the user's text are matched literally.
      * Relies on backslash being PostgreSQL's default LIKE escape. Do not add ESCAPE '\' to the SQL:
      * PDO's placeholder parser reads '\' as an escaped quote and loses the following ? parameters.

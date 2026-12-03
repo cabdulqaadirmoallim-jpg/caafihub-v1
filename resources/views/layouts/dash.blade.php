@@ -26,6 +26,11 @@
   <p class="alert err pad" x-show="loadError" x-cloak x-text="loadError"></p>
   <p class="center muted pad" x-show="!ready && !loadError" x-text="$store.i.t('common.loading')"></p>
 
+  {{-- businesses without a location: buyers search by area, so ask once --}}
+  <template x-if="ready && $store.app.org && $store.app.org.org_type !== 'customer' && !$store.app.org.district">
+    <div class="pad">@include('partials.location')</div>
+  </template>
+
   {{-- business not verified yet (or suspended): nothing to do until an admin acts --}}
   <template x-if="ready && !$store.app.verified">
     <div>@include('partials.pending')</div>

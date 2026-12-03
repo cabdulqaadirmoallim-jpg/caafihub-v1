@@ -45,6 +45,11 @@
       <p class="chip"><svg class="ico"><use href="#i-shield"/></svg><span x-text="$store.i.t('reg.verify_note')"></span></p>
       <label class="field"><span x-text="$store.i.t('f.org_name')"></span><input type="text" x-model="form.org_name" autocomplete="organization"></label>
       <label class="field"><span x-text="$store.i.t('f.license')"></span><input type="text" x-model="form.license_no"><small class="muted" x-text="$store.i.t('f.license_help')"></small></label>
+      <div class="grid cols-2">
+        <label class="field"><span x-text="$store.i.t('f.city')"></span><input type="text" maxlength="60" x-model="form.city" autocomplete="address-level2" x-bind:placeholder="$store.i.t('f.city_ph')"></label>
+        <label class="field"><span x-text="$store.i.t('f.district')"></span><input type="text" maxlength="60" x-model="form.district" autocomplete="address-level3" x-bind:placeholder="$store.i.t('f.district_ph')"></label>
+      </div>
+      <small class="muted" x-text="$store.i.t('f.location_help')"></small>
     </section>
 
     {{-- last step: your account --}}
