@@ -48,6 +48,10 @@ class AuthJwt
             throw new ApiError('Organization is not verified yet', 403);
         }
 
+        if (in_array('seller', $flags, true) && ($org === null || ($org->business_kind ?? null) === 'clinic' || !\App\Services\Trade::canSell($org->org_type))) {
+            throw new ApiError('This account cannot sell', 403);
+        }
+
         return $next($request);
     }
 }
