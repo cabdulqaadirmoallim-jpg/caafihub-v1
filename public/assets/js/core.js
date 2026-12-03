@@ -91,16 +91,46 @@
     return message || t('err.generic', null, l);
   }
 
+  // Session = Supabase access token (short-lived, ~1h) + refresh token (renews it). Both come from our own API.
   const Auth = {
     token: function () { return sget('ch.token'); },
+    refreshToken: function () { return sget('ch.refresh'); },
     setToken: function (tok) { sset('ch.token', tok); },
+    setSession: function (r) {
+      sset('ch.token', r.token);
+      if (r.refresh_token) sset('ch.refresh', r.refresh_token); else sdel('ch.refresh');
+    },
     clear: function () {
-      sdel('ch.token');
+      sdel('ch.token'); sdel('ch.refresh');
       try { env.cartStorage.removeItem('ch.cart'); env.cartStorage.removeItem('ch.delivery'); } catch (e) { /* ignore */ }
     },
   };
 
-  async function api(method, path, body) {
+  // One refresh at a time: parallel 401s share the same request (refresh tokens are single-use).
+  let refreshing = null;
+  function refreshSession() {
+    const rt = Auth.refreshToken();
+    if (!rt) return Promise.resolve(false);
+    if (!refreshing) {
+      refreshing = (async function () {
+        try {
+          const res = await env.fetch('/auth/refresh', {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: rt }),
+          });
+          if (!res.ok) return false;
+          const d = await res.json();
+          if (!d || !d.token) return false;
+          Auth.setSession(d);
+          return true;
+        } catch (e) { return false; } finally { refreshing = null; }
+      })();
+    }
+    return refreshing;
+  }
+
+  async function api(method, path, body, retried) {
     const headers = { Accept: 'application/json' };
     const tok = Auth.token();
     if (tok) headers.Authorization = 'Bearer ' + tok;
@@ -114,7 +144,11 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* empty or non-JSON body */ }
     if (!res.ok) {
-      if (res.status === 401 && tok) { Auth.clear(); env.redirect('/login'); }
+      if (res.status === 401 && tok) {
+        // expired access token: renew once with the refresh token and repeat the request
+        if (!retried && path.indexOf('/auth/') !== 0 && await refreshSession()) return api(method, path, body, true);
+        Auth.clear(); env.redirect('/login');
+      }
       throw ApiError((data && data.error) || ('HTTP ' + res.status), res.status);
     }
     return data;
@@ -122,8 +156,17 @@
 
   async function login(email, password) {
     const r = await api('POST', '/auth/login', { email: email, password: password });
-    Auth.setToken(r.token);
+    Auth.setSession(r);
     return api('GET', '/me');
+  }
+
+  // Ends the session on the server too (revokes the refresh token), then forgets it locally.
+  async function logout() {
+    const tok = Auth.token();
+    if (tok) {
+      try { await env.fetch('/auth/logout', { method: 'POST', headers: { Accept: 'application/json', Authorization: 'Bearer ' + tok } }); } catch (e) { /* offline: still log out locally */ }
+    }
+    Auth.clear();
   }
 
   // Which dashboard a logged-in user belongs on.
@@ -308,7 +351,7 @@
   return {
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
-    ApiError: ApiError, api: api, Auth: Auth, login: login, homeFor: homeFor,
+    ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor,
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,

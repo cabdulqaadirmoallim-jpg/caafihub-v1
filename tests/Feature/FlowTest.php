@@ -244,12 +244,15 @@ class FlowTest extends TestCase
         $this->assertSame(self::LEGACY_HASH, DB::table('users')->where('email', 'legacy@x.so')->value('password_hash'));
 
         $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => self::PW])
-            ->assertStatus(200)->assertJsonStructure(['token']);
+            ->assertStatus(200)->assertJsonStructure(['token', 'refresh_token', 'expires_in']);
 
-        $new = DB::table('users')->where('email', 'legacy@x.so')->value('password_hash');
-        $this->assertStringNotContainsString(':', $new);
-        $this->assertTrue(Hash::check(self::PW, $new));
+        // moved to Supabase Auth with the same password; the local hash is gone
+        $row = DB::table('users')->where('email', 'legacy@x.so')->first();
+        $this->assertNull($row->password_hash);
+        $this->assertSame($row->supabase_uid, $this->supabase->idFor('legacy@x.so'));
+        $this->assertSame(self::PW, $this->supabase->users[$row->supabase_uid]['password']);
         $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => self::PW])->assertStatus(200);
+        $this->postJson('/auth/login', ['email' => 'legacy@x.so', 'password' => 'wrong-password'])->assertStatus(401);
     }
 
     public function test_second_customer_without_licence_can_register(): void

@@ -192,6 +192,41 @@ test('api: 401 with a token clears it and redirects; 401 on login does not', asy
   assert.equal(to, null);
 });
 
+test('api: expired token is renewed once with the refresh token, then the request is repeated', async () => {
+  CH.env.storage = mem(); CH.Auth.setSession({ token: 'old', refresh_token: 'R1' });
+  let to = null; CH.env.redirect = (u) => { to = u; };
+  const calls = [];
+  CH.env.fetch = async (url, opts) => {
+    calls.push([url, opts.headers.Authorization || JSON.parse(opts.body).refresh_token]);
+    if (url === '/auth/refresh') return fakeRes(200, { token: 'new', refresh_token: 'R2', expires_in: 3600 });
+    return opts.headers.Authorization === 'Bearer new' ? fakeRes(200, { ok: 1 }) : fakeRes(401, { error: 'Invalid or expired token' });
+  };
+  const [a, b] = await Promise.all([CH.api('GET', '/orders'), CH.api('GET', '/me')]);
+  assert.deepEqual([a, b], [{ ok: 1 }, { ok: 1 }]);
+  assert.equal(calls.filter((c) => c[0] === '/auth/refresh').length, 1, 'parallel 401s share one refresh');
+  assert.equal(CH.Auth.token(), 'new'); assert.equal(CH.Auth.refreshToken(), 'R2');
+  assert.equal(to, null);
+});
+
+test('api: failed refresh logs out; logout tells the server and clears both tokens', async () => {
+  CH.env.storage = mem(); CH.Auth.setSession({ token: 'old', refresh_token: 'R1' });
+  let to = null; CH.env.redirect = (u) => { to = u; };
+  CH.env.fetch = async () => fakeRes(401, { error: 'Invalid or expired token' });
+  await assert.rejects(() => CH.api('GET', '/me'));
+  assert.equal(to, '/login'); assert.equal(CH.Auth.token(), null); assert.equal(CH.Auth.refreshToken(), null);
+
+  CH.Auth.setSession({ token: 'T', refresh_token: 'R' });
+  const seen = [];
+  CH.env.fetch = async (url, opts) => { seen.push([opts.method, url, opts.headers.Authorization]); return fakeRes(204, undefined); };
+  await CH.logout();
+  assert.deepEqual(seen, [['POST', '/auth/logout', 'Bearer T']]);
+  assert.equal(CH.Auth.token(), null); assert.equal(CH.Auth.refreshToken(), null);
+  CH.env.fetch = async () => { throw new Error('offline'); };
+  CH.Auth.setSession({ token: 'T', refresh_token: 'R' });
+  await CH.logout(); // still logs out locally when offline
+  assert.equal(CH.Auth.token(), null);
+});
+
 test('api: network failure and non-JSON error bodies', async () => {
   CH.env.storage = mem();
   CH.env.fetch = async () => { throw new Error('offline'); };
@@ -205,10 +240,11 @@ test('login stores the token and returns /me', async () => {
   const calls = [];
   CH.env.fetch = async (url, opts) => {
     calls.push([opts.method, url]);
-    return url === '/auth/login' ? fakeRes(200, { token: 'T' }) : fakeRes(200, { user: { role: 'owner' }, org: { org_type: 'customer' } });
+    return url === '/auth/login' ? fakeRes(200, { token: 'T', refresh_token: 'R', expires_in: 3600 }) : fakeRes(200, { user: { role: 'owner' }, org: { org_type: 'customer' } });
   };
   const me = await CH.login('a@b.so', 'pw');
   assert.equal(CH.Auth.token(), 'T');
+  assert.equal(CH.Auth.refreshToken(), 'R');
   assert.equal(me.org.org_type, 'customer');
   assert.deepEqual(calls, [['POST', '/auth/login'], ['GET', '/me']]);
 });

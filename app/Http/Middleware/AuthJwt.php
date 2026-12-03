@@ -4,15 +4,13 @@ namespace App\Http\Middleware;
 
 use App\Support\ApiError;
 use Closure;
-use Firebase\JWT\JWT;
-use Firebase\JWT\Key;
+use App\Services\SupabaseAuth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
-use UnexpectedValueException;
 
 /**
- * Port of @auth(admin=, verified=). Usage: auth.jwt  |  auth.jwt:admin  |  auth.jwt:verified
+ * Port of @auth(admin=, verified=). Accepts Supabase Auth access tokens. Usage: auth.jwt  |  auth.jwt:admin  |  auth.jwt:verified
  * Exposes the caller as $request->attributes 'user' and 'org'.
  */
 class AuthJwt
@@ -25,17 +23,14 @@ class AuthJwt
         }
 
         try {
-            $claims = JWT::decode(substr($h, 7), new Key(config('caafihub.secret'), 'HS256'));
-            $sub = $claims->sub ?? null;
-            if (!(is_int($sub) || (is_string($sub) && preg_match('/^\d+$/D', $sub)))) {
-                throw new UnexpectedValueException('bad sub');
-            }
-            $uid = (int) $sub;
+            $sid = SupabaseAuth::verify(substr($h, 7)); // Supabase access token: signature, exp, iss, aud
+        } catch (ApiError $e) {
+            throw $e; // Supabase keys unreachable -> 503, not "logged out"
         } catch (\Throwable) {
             throw new ApiError('Invalid or expired token', 401);
         }
 
-        $user = DB::selectOne('SELECT * FROM users WHERE id=?', [$uid]);
+        $user = DB::selectOne('SELECT * FROM users WHERE supabase_uid=?', [$sid]);
         if (!$user) {
             throw new ApiError('Invalid or expired token', 401);
         }

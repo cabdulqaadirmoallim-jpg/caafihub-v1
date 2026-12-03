@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use App\Services\SupabaseAuth;
 
 /** Port of `flask create-admin`. */
 class CreateAdmin extends Command
@@ -26,12 +26,22 @@ class CreateAdmin extends Command
             $this->error('password too short');
             return self::FAILURE;
         }
+        if (DB::table('users')->where('email', $email)->exists()) {
+            $this->error('email already registered');
+            return self::FAILURE;
+        }
+        $sid = SupabaseAuth::createUser($email, $pw); // the password lives in Supabase Auth only
+        if ($sid === null) {
+            $this->error('this email already has a Supabase account; remove it in Supabase or use another email');
+            return self::FAILURE;
+        }
         try {
             DB::table('users')->insert([
                 'org_id' => null, 'name' => 'Admin', 'email' => $email,
-                'password_hash' => Hash::make($pw), 'role' => 'admin',
+                'supabase_uid' => $sid, 'password_hash' => null, 'role' => 'admin',
             ]);
         } catch (UniqueConstraintViolationException) {
+            SupabaseAuth::deleteUser($sid);
             $this->error('email already registered');
             return self::FAILURE;
         }
