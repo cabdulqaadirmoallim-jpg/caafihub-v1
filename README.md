@@ -95,3 +95,7 @@ The PHP `pdo_pgsql` extension is required.
 
 `firebase/php-jwt` 7.x (needed to avoid advisory PKSA-y2cr-5h3j-g3ys / CVE-2025-45769) rejects HS256 keys shorter than 32 bytes.
 Set `CAAFIHUB_SECRET` to a random string of 32+ characters (e.g. `openssl rand -hex 32`). If you reuse the Flask secret and it is shorter, login will fail until you replace it (existing Flask tokens then stop working; users just log in again).
+
+## Authentication protection
+
+`POST /auth/register` and `POST /auth/login` are rate-limited to five requests per minute per client IP (`throttle:5,1`). Configure Laravel trusted proxies correctly behind Railway or another reverse proxy; otherwise IP-based throttling may group users incorrectly or trust spoofed forwarded headers. The automated security suite includes a regression test for the sixth login attempt returning HTTP 429.
