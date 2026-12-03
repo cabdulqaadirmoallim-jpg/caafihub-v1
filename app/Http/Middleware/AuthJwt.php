@@ -24,18 +24,31 @@ class AuthJwt
             throw new ApiError('Login required', 401);
         }
 
-        try {
-            $claims = JWT::decode(substr($h, 7), new Key(config('caafihub.secret'), 'HS256'));
-            $sub = $claims->sub ?? null;
-            if (!(is_int($sub) || (is_string($sub) && preg_match('/^\d+$/D', $sub)))) {
-                throw new UnexpectedValueException('bad sub');
+        if (config('services.supabase.enabled')) {
+            try {
+                $identity = app(\App\Services\SupabaseAuth::class)->user(substr($h, 7));
+                $id = $identity['id'] ?? null;
+                if (!is_string($id) || !\Illuminate\Support\Str::isUuid($id)
+                    || ($identity['is_anonymous'] ?? false)) {
+                    throw new UnexpectedValueException('bad identity');
+                }
+            } catch (\Throwable) {
+                throw new ApiError('Invalid or expired token', 401);
             }
-            $uid = (int) $sub;
-        } catch (\Throwable) {
-            throw new ApiError('Invalid or expired token', 401);
+            $user = DB::table('users')->where('supabase_user_id', $id)->first();
+        } else {
+            try {
+                $claims = JWT::decode(substr($h, 7), new Key(config('caafihub.secret'), 'HS256'));
+                $sub = $claims->sub ?? null;
+                if (!(is_int($sub) || (is_string($sub) && preg_match('/^\d+$/D', $sub)))) {
+                    throw new UnexpectedValueException('bad sub');
+                }
+                $uid = (int) $sub;
+            } catch (\Throwable) {
+                throw new ApiError('Invalid or expired token', 401);
+            }
+            $user = DB::selectOne('SELECT * FROM users WHERE id=?', [$uid]);
         }
-
-        $user = DB::selectOne('SELECT * FROM users WHERE id=?', [$uid]);
         if (!$user) {
             throw new ApiError('Invalid or expired token', 401);
         }
