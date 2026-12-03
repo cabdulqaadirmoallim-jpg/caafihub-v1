@@ -50,7 +50,7 @@ class SupabaseAuthTest extends TestCase
         $this->getJson('/me', ['Authorization' => 'Bearer ' . $s2['token']])->assertStatus(200);
         // refresh tokens are single use
         $this->postJson('/auth/refresh', ['refresh_token' => $s1['refresh_token']])->assertStatus(401);
-        $this->postJson('/auth/refresh', [])->assertStatus(401);
+        $this->postJson('/auth/refresh', ['refresh_token' => ''])->assertStatus(401);
         $this->postJson('/auth/refresh', ['refresh_token' => ['x']])->assertStatus(401);
 
         $this->postJson('/auth/logout', [], ['Authorization' => 'Bearer ' . $s2['token']])->assertStatus(204);
