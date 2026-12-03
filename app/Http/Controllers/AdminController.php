@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Trade;
 use App\Support\ApiError;
+use App\Support\AuditLog;
 use App\Support\Input;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,10 +28,16 @@ class AdminController extends Controller
         if (!is_string($st) || !in_array($st, ['verified', 'suspended', 'pending'], true)) {
             throw new ApiError('status must be verified, suspended or pending');
         }
-        $n = DB::transaction(fn () => DB::update('UPDATE organizations SET status=? WHERE id=?', [$st, (int) $oid]));
-        if ($n === 0) {
-            throw new ApiError('organization not found', 404);
-        }
+        $admin = $request->attributes->get('user');
+        DB::transaction(function () use ($st, $oid, $admin) {
+            $before = DB::selectOne('SELECT status FROM organizations WHERE id=? FOR UPDATE', [(int) $oid]);
+            if (!$before) {
+                throw new ApiError('organization not found', 404);
+            }
+            DB::update('UPDATE organizations SET status=? WHERE id=?', [$st, (int) $oid]);
+            AuditLog::record($admin, 'org.status', 'organization', (string) (int) $oid,
+                ['from' => $before->status, 'to' => $st]);
+        });
         return response()->json(['id' => (int) $oid, 'status' => $st]);
     }
 
@@ -51,11 +58,33 @@ class AdminController extends Controller
             throw new ApiError('unknown org type');
         }
         $en = Input::truthy($d['enabled'] ?? null) ? 1 : 0;
-        DB::transaction(fn () => DB::statement(
-            'INSERT INTO trade_relationships(seller_type, buyer_type, enabled) VALUES (?,?,?) '
-            . 'ON CONFLICT (seller_type, buyer_type) DO UPDATE SET enabled=EXCLUDED.enabled',
-            [$s, $b, $en]
-        ));
+        $admin = $request->attributes->get('user');
+        DB::transaction(function () use ($s, $b, $en, $admin) {
+            $before = DB::selectOne(
+                'SELECT enabled FROM trade_relationships WHERE seller_type=? AND buyer_type=? FOR UPDATE', [$s, $b]
+            );
+            DB::statement(
+                'INSERT INTO trade_relationships(seller_type, buyer_type, enabled) VALUES (?,?,?) '
+                . 'ON CONFLICT (seller_type, buyer_type) DO UPDATE SET enabled=EXCLUDED.enabled',
+                [$s, $b, $en]
+            );
+            AuditLog::record($admin, 'trade.set', 'trade_relationship', "$s>$b",
+                ['from' => $before ? (bool) $before->enabled : null, 'to' => (bool) $en]);
+        });
         return response()->json(['seller_type' => $s, 'buyer_type' => $b, 'enabled' => (bool) $en]);
+    }
+
+    /** Latest 200 admin actions, newest first. */
+    public function auditLog(): JsonResponse
+    {
+        $rows = DB::select(
+            'SELECT a.id, a.action, a.target_type, a.target_id, a.details, a.created_at, '
+            . 'u.id AS admin_user_id, u.email AS admin_email '
+            . 'FROM admin_audit_log a JOIN users u ON u.id=a.admin_user_id ORDER BY a.id DESC LIMIT 200'
+        );
+        foreach ($rows as $r) {
+            $r->details = json_decode($r->details);
+        }
+        return response()->json($rows);
     }
 }

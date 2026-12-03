@@ -72,9 +72,20 @@ Flask value and issued JWTs stay valid. Data (users, stock, orders) must be copi
 got `409`. Now stored as `NULL` (regression test included).
 
 ## Validation status
-- ✅ `php -l` on every file; `LegacyScrypt` checked against Python `hashlib.scrypt` vectors; `Input` helpers checked against Python semantics.
-- ✅ UI: `node --test` (27 tests: cart/status/error/API logic, i18n so=en parity, all keys used by views exist, every server message translated, HTML balanced); pages' CSS checked in headless Chrome at desktop and mobile widths using the real stylesheet.
-- ⚠️ **Not yet run:** `composer install`, migrations, PHPUnit, concurrency (two simultaneous orders), and the Alpine pages in a real browser against the live API — the build environment had no PostgreSQL, no network (Alpine CDN unreachable). Click through each role once before production.
+- ✅ CI (GitHub Actions) runs PHPUnit against PostgreSQL 16, `composer audit`, and the Node UI tests on every pull request and on `main`.
+- ✅ The live deploy (Railway) serves `main`. Merge only when CI is green.
+- ⚠️ Still manual: concurrency (two simultaneous orders on the last unit) and a click-through of each role in a real browser before each release.
+
+## Security and operations
+- **Login limits:** `POST /auth/login` allows 5 attempts per minute per email and 30 per minute per IP; `POST /auth/register` allows 10 per minute per IP.
+  Over the limit the API returns `429 {"error":"Too many attempts. Try again later."}` with `Retry-After`.
+  Change with `CAAFIHUB_LOGIN_PER_EMAIL`, `CAAFIHUB_LOGIN_PER_IP`, `CAAFIHUB_REGISTER_PER_IP`.
+  Counters live in the `cache` table (`CACHE_STORE=database`, the default), so run `php artisan migrate` after deploying.
+- **Proxies:** the app trusts `X-Forwarded-For` from any proxy (`trustProxies(at: '*')`) because it is only reachable through the host's edge proxy. Do not expose `php artisan serve` directly to the internet.
+- **Admin audit log:** verifying/suspending a business, trade-map changes and new catalog medicines are recorded in `admin_audit_log`. Read the latest 200 with `GET /admin/audit-log` (admin only).
+- **Delivery details:** every order must include `delivery_address` (5-300 characters) and `delivery_phone` (7-15 digits; optional `+`, single spaces or dashes). Buyer and seller both see them on the order.
+- **Front-end:** Alpine.js 3.14.8 is served from `/assets/vendor` (official build, SHA-256 checked by a test). A Content-Security-Policy allows scripts, styles and API calls from this site only.
+- **Dependencies:** `composer.lock` is committed, so local, CI and Railway installs use the same tested versions. Dependabot opens weekly update PRs for Composer packages and GitHub Actions.
 
 ## PostgreSQL (Docker)
 

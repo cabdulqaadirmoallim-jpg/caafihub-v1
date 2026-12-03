@@ -149,3 +149,21 @@ test('customer UI cannot reach seller features', () => {
   const c = read(join(root, 'resources/views/dash/clinic.blade.php'));
   assert.ok(!c.includes('partials.inventory'));
 });
+
+test('the UI loads nothing from third-party hosts (vendored Alpine, CSP connect/script-src self)', () => {
+  for (const f of views) {
+    const s = read(f).replace(/\{\{--[\s\S]*?--\}\}/g, '');
+    assert.ok(!/<(?:script|link)[^>]+(?:src|href)=["']https?:\/\//i.test(s), `external script/stylesheet in ${f}`);
+  }
+  const css = read(join(root, 'public/assets/css/app.css'));
+  assert.ok(!/url\(\s*["']?https?:/i.test(css) && !/@import/i.test(css), 'external URL in app.css');
+  const base = read(join(root, 'resources/views/layouts/base.blade.php'));
+  assert.ok(base.includes('<script src="/assets/vendor/alpine-3.14.8.min.js" defer></script>'));
+});
+
+test('vendored Alpine is the official 3.14.8 build (same SHA-256 as the npm/jsDelivr dist file)', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFileSync } = await import('node:fs');
+  const buf = readFileSync(join(root, 'public/assets/vendor/alpine-3.14.8.min.js'));
+  assert.equal(createHash('sha256').update(buf).digest('base64'), 'tgDjY9mdlURNtUrL+y3v/smueSqpmgkim82geOW1VkM=');
+});

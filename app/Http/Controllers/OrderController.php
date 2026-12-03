@@ -34,7 +34,19 @@ class OrderController extends Controller
             throw new ApiError("payment_method must be one of ('cod', 'mobile_money')");
         }
 
-        $oid = OrderService::place($request->attributes->get('org'), $want, $pay);
+        // Delivery details are required on every order (customer, pharmacy and clinic alike).
+        $address = Input::strip(Input::str($d, 'delivery_address'));
+        if (mb_strlen($address) < 5 || mb_strlen($address) > 300) {
+            throw new ApiError('delivery_address is required (5-300 characters)');
+        }
+        $phone = Input::strip(Input::str($d, 'delivery_phone'));
+        // digits with optional leading + and single spaces/dashes between digits; 7-15 digits in total
+        $digits = preg_replace('/\D/', '', $phone);
+        if (!preg_match('/^\+?\d+(?:[ -]\d+)*$/D', $phone) || strlen($digits) < 7 || strlen($digits) > 15) {
+            throw new ApiError('delivery_phone must be a valid phone number');
+        }
+
+        $oid = OrderService::place($request->attributes->get('org'), $want, $pay, $address, $phone);
         return response()->json(OrderService::toArray($oid), 201);
     }
 

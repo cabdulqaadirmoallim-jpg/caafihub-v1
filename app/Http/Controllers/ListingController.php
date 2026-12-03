@@ -82,13 +82,14 @@ class ListingController extends Controller
         return response()->json($rows);
     }
 
-    /** Only shows sellers the caller is allowed to buy from (trade_relationships). */
+    /** Only shows sellers the caller is allowed to buy from (trade_relationships), and only in-stock listings. */
     public function search(Request $request): JsonResponse
     {
         $org = $request->attributes->get('org');
-        $q = '%' . Input::query($request, 'q') . '%';
+        $q = Input::likeContains(Input::query($request, 'q'));
+        // Out-of-stock listings are filtered BEFORE the limit, so the 200 rows returned are all buyable.
         $rows = DB::select(
-            'SELECT l.id, l.unit_price_cents, l.min_order_qty, '
+            'SELECT * FROM (SELECT l.id, l.unit_price_cents, l.min_order_qty, '
             . 'm.id AS medicine_id, m.name, m.generic_name, m.strength, m.form, m.requires_prescription, '
             . 'o.id AS seller_org_id, o.name AS seller_name, o.org_type AS seller_type, '
             . 'COALESCE((SELECT SUM(b.qty_on_hand) FROM batches b '
@@ -98,17 +99,14 @@ class ListingController extends Controller
             . 'JOIN organizations o ON o.id=l.seller_org_id '
             . 'JOIN trade_relationships t ON t.seller_type=o.org_type AND t.buyer_type=? AND t.enabled=1 '
             . "WHERE l.active=1 AND o.status='verified' AND o.id<>? "
-            . 'AND (m.name ILIKE ? OR m.generic_name ILIKE ?) '
-            . 'ORDER BY m.name COLLATE "C", l.unit_price_cents LIMIT 200',
+            . "AND (m.name ILIKE ? OR m.generic_name ILIKE ?)) s "
+            . 'WHERE s.available > 0 '
+            . 'ORDER BY s.name COLLATE "C", s.unit_price_cents LIMIT 200',
             [Trade::shelfCutoff(), $org->org_type, $org->id, $q, $q]
         );
-        $out = [];
-        foreach ($rows as $r) { // as in the prototype, availability is filtered after the LIMIT
+        foreach ($rows as $r) {
             $r->available = (int) $r->available; // SUM() of bigint is numeric -> string in PDO
-            if ($r->available > 0) {
-                $out[] = $r;
-            }
         }
-        return response()->json($out);
+        return response()->json($rows);
     }
 }

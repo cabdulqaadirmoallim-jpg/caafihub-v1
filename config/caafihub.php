@@ -14,4 +14,15 @@ return [
 
     /* Display currency for the UI only (the API works in integer cents). */
     'currency' => env('CAAFIHUB_CURRENCY', 'USD'),
+
+    /*
+     | Rate limits for the public auth endpoints (requests per minute). Login is limited per email AND per IP,
+     | so one attacker cannot try many passwords on one account, and one IP cannot try many accounts.
+     | The per-IP limits are generous because many phones share one IP on mobile networks (carrier NAT).
+     */
+    'rate_limits' => [
+        'login_per_email' => (int) env('CAAFIHUB_LOGIN_PER_EMAIL', 5),
+        'login_per_ip'    => (int) env('CAAFIHUB_LOGIN_PER_IP', 30),
+        'register_per_ip' => (int) env('CAAFIHUB_REGISTER_PER_IP', 10),
+    ],
 ];

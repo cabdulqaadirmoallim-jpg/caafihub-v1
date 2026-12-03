@@ -28,6 +28,8 @@ jobs:
           coverage: none
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Check dependencies for known vulnerabilities
+        run: composer audit --no-interaction --abandoned=report
       - name: Prepare app
         run: |
           cp .env.example .env

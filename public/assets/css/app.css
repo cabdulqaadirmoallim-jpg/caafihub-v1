@@ -167,3 +167,88 @@ button.card { text-align: left; font: inherit; color: inherit; cursor: pointer; 
 @media (max-width: 640px) { .hide-sm, .org-name { display: none !important; } .topbar { gap: 6px; padding: 10px 12px; } }
 @media (max-width: 430px) { .role-chip { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+
+/* --------------------------------------------------------------------------
+   CaafiHub professional marketplace refresh — visual layer only.
+   Keeps existing Blade markup, Alpine behavior, routes and business logic.
+   -------------------------------------------------------------------------- */
+:root {
+  --bg: #f5f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f5f6;
+  --text: #102b3f;
+  --muted: #607482;
+  --line: #dce6eb;
+  --primary: #0f766e;
+  --primary-d: #115e59;
+  --primary-soft: #e3f3f0;
+  --on-primary: #ffffff;
+  --radius: 16px;
+  --shadow: 0 2px 8px rgba(16,43,63,.045), 0 14px 36px rgba(16,43,63,.065);
+  --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body[data-role="retailer"], body[data-role="clinic"],
+body[data-role="wholesaler"], body[data-role="admin"] {
+  --primary: #0f766e;
+  --primary-d: #115e59;
+  --primary-soft: #e3f3f0;
+}
+body { background: var(--bg); letter-spacing: -.01em; }
+h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); letter-spacing: -.035em; font-weight: 760; }
+h2 { font-size: 1.3rem; letter-spacing: -.025em; font-weight: 730; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+.topbar {
+  min-height: 68px; padding: 12px clamp(16px, 3vw, 34px);
+  box-shadow: 0 1px 0 rgba(16,43,63,.035);
+}
+.brand { font-size: 1.2rem; letter-spacing: -.035em; gap: 10px; }
+.logo { width: 38px; height: 38px; border-radius: 12px; box-shadow: 0 5px 14px rgba(15,118,110,.2); }
+.role-chip { font-size: .76rem; letter-spacing: .025em; }
+.content { max-width: 1280px; padding: 28px clamp(16px, 3vw, 34px) 110px; }
+.tabs { padding: 8px clamp(16px, 3vw, 34px) 0; gap: 8px; }
+.tab { padding: 12px 16px; border-radius: 10px 10px 0 0; font-size: .92rem; }
+.tab.active { background: var(--primary-soft); border-bottom-color: var(--primary); }
+.card {
+  border-color: #e1e9ed; border-radius: 16px; padding: 20px;
+  box-shadow: 0 2px 8px rgba(16,43,63,.035), 0 10px 26px rgba(16,43,63,.045);
+  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
+}
+.card.item { gap: 12px; }
+a.role-card:hover, .card.item:hover {
+  transform: translateY(-2px); border-color: #b9d9d4;
+  box-shadow: 0 8px 24px rgba(16,43,63,.08);
+}
+.btn { min-height: 42px; border-radius: 11px; font-weight: 650; }
+.btn.primary { box-shadow: 0 4px 10px rgba(15,118,110,.16); }
+input, select, textarea { min-height: 44px; border-color: #d7e2e7; border-radius: 11px; }
+input:focus, select:focus, textarea:focus {
+  outline: 3px solid rgba(15,118,110,.13); border-color: var(--primary);
+}
+.searchbar { border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+.table-wrap { border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.table th { background: #f6f9fa; letter-spacing: .055em; }
+.table td, .table th { padding: 13px 14px; }
+.stat-card b { font-size: clamp(1.65rem, 3vw, 2.1rem); letter-spacing: -.045em; }
+.stat-card small { font-size: .82rem; }
+.chip { font-size: .8rem; }
+.badge { padding: 4px 10px; font-size: .75rem; }
+.hero { max-width: 920px; padding: clamp(52px, 8vw, 88px) 20px 34px; gap: 22px; }
+.hero h1 { max-width: 800px; margin-inline: auto; font-size: clamp(2.25rem, 5.4vw, 4rem); line-height: 1.06; }
+.lead { max-width: 680px; margin-inline: auto; font-size: clamp(1rem, 1.7vw, 1.2rem); line-height: 1.7; }
+.landing .grid { max-width: 1120px; padding: 0 20px 64px; gap: 18px; }
+.role-card { min-height: 190px; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
+.role-card .ico { width: 26px; height: 26px; }
+.fab { box-shadow: 0 10px 28px rgba(15,118,110,.25); }
+@media (max-width: 760px) {
+  .content { padding: 20px 14px 112px; }
+  .topbar { min-height: 60px; }
+  .tabs { gap: 2px; }
+  .tab { padding: 8px 5px 10px; font-size: .72rem; }
+  .card { padding: 16px; }
+  .hero { padding-top: 44px; }
+  .landing .grid { padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .btn, a.role-card:hover { transition: none; }
+}

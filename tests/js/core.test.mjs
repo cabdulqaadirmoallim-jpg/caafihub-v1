@@ -75,7 +75,20 @@ test('cart: issues = moq / stock / rx (customer only) and payload shape', () => 
   assert.deepEqual(c.issues('retailer').map((i) => i.code), ['moq']); // Rx is fine for businesses
   c.setQty(1, 20);
   assert.deepEqual(c.issues('retailer'), []);
-  assert.deepEqual(c.payload('cod'), { items: [{ listing_id: 1, qty: 20 }], payment_method: 'cod' });
+  assert.deepEqual(c.payload('cod', { address: ' Hodan, Maka Al-Mukarama road ', phone: '+252 61 234 5678' }), {
+    items: [{ listing_id: 1, qty: 20 }], payment_method: 'cod',
+    delivery_address: 'Hodan, Maka Al-Mukarama road', delivery_phone: '+252 61 234 5678',
+  });
+});
+
+test('delivery details mirror the server rules', () => {
+  assert.ok(CH.deliveryOk('Hodan district', '+252 61 234 5678'));
+  assert.ok(CH.deliveryOk('Hodan district', '0612345678'));
+  assert.ok(!CH.deliveryOk('Hod', '0612345678'), 'address too short');
+  assert.ok(!CH.deliveryOk('Hodan district', '12345'), 'too few digits');
+  assert.ok(!CH.deliveryOk('Hodan district', '061-ABC-5678'), 'letters');
+  assert.ok(!CH.deliveryOk('Hodan district', '+252  61'), 'double space');
+  assert.ok(!CH.deliveryOk('x'.repeat(301), '0612345678'), 'address too long');
 });
 
 test('cart persists in storage and survives corrupt data', () => {

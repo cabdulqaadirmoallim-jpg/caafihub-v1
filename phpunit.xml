@@ -20,5 +20,9 @@
         <env name="DB_DATABASE" value="caafihub_test" force="true"/>
         <env name="DB_USERNAME" value="postgres" force="true"/>
         <env name="DB_PASSWORD" value="postgres" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="CAAFIHUB_LOGIN_PER_EMAIL" value="1000" force="true"/>
+        <env name="CAAFIHUB_LOGIN_PER_IP" value="1000" force="true"/>
+        <env name="CAAFIHUB_REGISTER_PER_IP" value="1000" force="true"/>
     </php>
 </phpunit>

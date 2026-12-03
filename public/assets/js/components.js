@@ -154,8 +154,13 @@ document.addEventListener('alpine:init', function () {
     const cart = CH.createCart(CH.env.cartStorage);
     return {
       q: '', loading: true, results: [], cartOpen: false, pay: 'cod', placing: false,
-      lines: [], total: 0, count: 0, seller: '', problems: [],
-      init() { this.sync(); this.search(); },
+      lines: [], total: 0, count: 0, seller: '', problems: [], address: '', phone: '',
+      init() {
+        // last delivery details used on this device (cleared on logout)
+        try { const d = JSON.parse(CH.env.cartStorage.getItem('ch.delivery') || '{}'); this.address = d.address || ''; this.phone = d.phone || ''; } catch (e) { /* ignore */ }
+        this.sync(); this.search();
+      },
+      get deliveryReady() { return CH.deliveryOk(this.address, this.phone); },
       get buyerType() { return app().org ? app().org.org_type : ''; },
       rxLocked(l) { return this.buyerType === 'customer' && !!l.requires_prescription; },
       async search() {
@@ -186,9 +191,12 @@ document.addEventListener('alpine:init', function () {
       problemText(p) { return tr('cart.issue_' + p.code, { name: p.name, min: p.min }); },
       async checkout() {
         if (this.placing || !this.lines.length || this.problems.length) return;
+        if (!this.deliveryReady) { app().toast(tr('cart.need_delivery'), 'err'); return; }
         this.placing = true;
         try {
-          const order = await CH.api('POST', '/orders', cart.payload(this.pay));
+          const delivery = { address: this.address, phone: this.phone };
+          const order = await CH.api('POST', '/orders', cart.payload(this.pay, delivery));
+          try { CH.env.cartStorage.setItem('ch.delivery', JSON.stringify(delivery)); } catch (e) { /* ignore */ }
           cart.clear(); this.sync(); this.cartOpen = false;
           app().toast(tr('cart.placed', { id: order.id }));
           window.dispatchEvent(new CustomEvent('ch-orders'));
