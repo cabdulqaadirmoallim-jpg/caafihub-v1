@@ -85,7 +85,7 @@ got `409`. Now stored as `NULL` (regression test included).
 - **Admin audit log:** verifying/suspending a business, trade-map changes and new catalog medicines are recorded in `admin_audit_log`. Read the latest 200 with `GET /admin/audit-log` (admin only).
 - **Delivery details:** every order must include `delivery_address` (5-300 characters) and `delivery_phone` (7-15 digits; optional `+`, single spaces or dashes). Buyer and seller both see them on the order.
 - **Front-end:** Alpine.js 3.14.8 is served from `/assets/vendor` (official build, SHA-256 checked by a test). A Content-Security-Policy allows scripts, styles and API calls from this site only.
-- **Dependencies:** Dependabot opens weekly update PRs for Composer packages and GitHub Actions.
+- **Dependencies:** `composer.lock` is committed, so local, CI and Railway installs use the same tested versions. Dependabot opens weekly update PRs for Composer packages and GitHub Actions.
 
 ## PostgreSQL (Docker)
 
