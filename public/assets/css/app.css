@@ -261,3 +261,12 @@ input:focus, select:focus, textarea:focus {
 .chain li .ico { width: 18px; height: 18px; color: var(--primary); }
 .role-card[data-role="manufacturer"] .ico { color: #0f766e; }
 .btn.block { width: 100%; justify-content: center; }
+
+/* search + area side by side; stacked on phones */
+.search-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.search-row .grow { flex: 1 1 260px; }
+.search-row .area { flex: 0 1 240px; }
+.card.item .place { display: flex; align-items: center; gap: 4px; margin: 0; }
+.location-card { border-color: var(--primary); background: var(--primary-soft); }
+.location-card > .row { gap: 10px; align-items: flex-start; }
+

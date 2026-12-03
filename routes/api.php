@@ -16,6 +16,7 @@ Route::post('/auth/login', [AuthController::class, 'login'])->middleware('thrott
 Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth.jwt');
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
+Route::post('/me/location', [AuthController::class, 'setLocation'])->middleware('auth.jwt');
 
 // public helper for the sign-up UI
 Route::get('/meta/org-types', [MetaController::class, 'orgTypes']);

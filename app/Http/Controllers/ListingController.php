@@ -88,7 +88,16 @@ class ListingController extends Controller
     {
         $org = $request->attributes->get('org');
         $q = Input::likeContains(Input::query($request, 'q'));
-        $rows = Catalog::buyable($org, 'm.name ILIKE ? OR m.generic_name ILIKE ?', [$q, $q]);
+        $where = '(m.name ILIKE ? OR m.generic_name ILIKE ?)';
+        $params = [$q, $q];
+        // optional area: matches the seller's district or city ("Hodan", "Mogadishu", "Hargeisa")
+        $area = Input::strip(Input::query($request, 'area'));
+        if ($area !== '') {
+            $a = Input::likeContains(mb_substr($area, 0, 60));
+            $where .= ' AND (o.district ILIKE ? OR o.city ILIKE ?)';
+            array_push($params, $a, $a);
+        }
+        $rows = Catalog::buyable($org, $where, $params);
         return response()->json($rows);
     }
 }

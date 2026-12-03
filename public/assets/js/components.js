@@ -61,7 +61,7 @@ document.addEventListener('alpine:init', function () {
   Alpine.data('registerWizard', function () {
     return {
       step: 1, loading: false, error: '', show: false, types: [],
-      form: { org_type: '', business_kind: '', org_name: '', license_no: '', name: '', email: '', password: '', password2: '' },
+      form: { org_type: '', business_kind: '', org_name: '', license_no: '', city: '', district: '', name: '', email: '', password: '', password2: '' },
       async init() {
         try { this.types = (await CH.api('GET', '/meta/org-types')).org_types; } catch (e) { this.types = ['customer', 'retailer', 'wholesaler']; }
         const pre = new URLSearchParams(location.search).get('type'); // landing page deep-links
@@ -95,6 +95,7 @@ document.addEventListener('alpine:init', function () {
         if (this.isBusiness && step === 2) {
           if (!f.org_name.trim()) return tr('reg.err_org');
           if (!f.license_no.trim()) return tr('reg.err_license');
+          if (!CH.placeOk(f.city) || !CH.placeOk(f.district)) return tr('reg.err_location');
         }
         if (step === this.accountStep) {
           if (!f.name.trim()) return tr('reg.err_name');
@@ -114,7 +115,7 @@ document.addEventListener('alpine:init', function () {
         if (this.error) return;
         const f = this.form;
         const body = this.isBusiness
-          ? { org_type: f.org_type, org_name: f.org_name.trim(), license_no: f.license_no.trim(), name: f.name.trim(), email: f.email.trim(), password: f.password }
+          ? { org_type: f.org_type, org_name: f.org_name.trim(), license_no: f.license_no.trim(), city: f.city.trim(), district: f.district.trim(), name: f.name.trim(), email: f.email.trim(), password: f.password }
           : { org_type: 'customer', org_name: f.name.trim(), name: f.name.trim(), email: f.email.trim(), password: f.password }; // a customer is a one-person organization
         if (f.org_type === 'retailer') body.business_kind = f.business_kind || 'pharmacy';
         this.loading = true;
@@ -149,13 +150,30 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // ---------- business location prompt (businesses created before locations existed) ----------
+  Alpine.data('locationForm', function () {
+    return {
+      city: '', district: '', saving: false,
+      async save() {
+        if (!CH.placeOk(this.city) || !CH.placeOk(this.district)) { app().toast(tr('reg.err_location'), 'err'); return; }
+        this.saving = true;
+        try {
+          const r = await CH.api('POST', '/me/location', { city: this.city.trim(), district: this.district.trim() });
+          app().me.org.city = r.city; app().me.org.district = r.district;
+          app().toast(tr('loc.saved'));
+        } catch (e) { fail(e); } finally { this.saving = false; }
+      },
+    };
+  });
+
   // ---------- buying: search + cart + checkout ----------
   Alpine.data('shop', function () {
     const cart = CH.createCart(CH.env.cartStorage);
     return {
       q: '', loading: true, results: [], cartOpen: false, pay: 'cod', placing: false,
-      lines: [], total: 0, count: 0, seller: '', problems: [], address: '', phone: '',
+      lines: [], total: 0, count: 0, seller: '', problems: [], address: '', phone: '', area: '',
       init() {
+        try { this.area = CH.env.cartStorage.getItem('ch.area') || ''; } catch (e) { /* ignore */ }
         // last delivery details used on this device (cleared on logout)
         try { const d = JSON.parse(CH.env.cartStorage.getItem('ch.delivery') || '{}'); this.address = d.address || ''; this.phone = d.phone || ''; } catch (e) { /* ignore */ }
         this.sync(); this.search();
@@ -165,7 +183,9 @@ document.addEventListener('alpine:init', function () {
       rxLocked(l) { return this.buyerType === 'customer' && !!l.requires_prescription; },
       async search() {
         this.loading = true;
-        try { this.results = await CH.api('GET', '/listings?q=' + encodeURIComponent(this.q.trim())); } catch (e) { fail(e); } finally { this.loading = false; }
+        try { CH.env.cartStorage.setItem('ch.area', this.area.trim()); } catch (e) { /* ignore */ }
+        const qs = '?q=' + encodeURIComponent(this.q.trim()) + (this.area.trim() ? '&area=' + encodeURIComponent(this.area.trim()) : '');
+        try { this.results = await CH.api('GET', '/listings' + qs); } catch (e) { fail(e); } finally { this.loading = false; }
       },
       sync() {
         this.lines = cart.lines().slice();
@@ -195,6 +215,7 @@ document.addEventListener('alpine:init', function () {
         this.cartOpen = true;
         if (r.unavailable.length) app().toast(tr('orders.reorder_missing', { names: r.unavailable.join(', ') }), 'err');
       },
+      place(l) { return [l.seller_district, l.seller_city].filter(Boolean).join(', '); },
       setQty(id, v) { cart.setQty(id, v); this.sync(); },
       step(id, d, cur) { cart.setQty(id, cur + d); this.sync(); },
       remove(id) { cart.remove(id); this.sync(); if (!this.count) this.cartOpen = false; },

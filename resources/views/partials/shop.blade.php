@@ -1,9 +1,15 @@
 {{-- Buying: search listings the API allows this org to buy from, cart, checkout. Used by customer, pharmacy, clinic and (V2) wholesaler. --}}
 <div class="stack" x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)">
-  <label class="searchbar card">
-    <svg class="ico"><use href="#i-search"/></svg>
-    <input type="search" x-model="q" x-on:input.debounce.350ms="search()" x-bind:placeholder="$store.i.t('shop.search_ph')">
-  </label>
+  <div class="search-row">
+    <label class="searchbar card grow">
+      <svg class="ico"><use href="#i-search"/></svg>
+      <input type="search" x-model="q" x-on:input.debounce.350ms="search()" x-bind:placeholder="$store.i.t('shop.search_ph')">
+    </label>
+    <label class="searchbar card area">
+      <svg class="ico"><use href="#i-pin"/></svg>
+      <input type="search" maxlength="60" x-model="area" x-on:input.debounce.350ms="search()" x-bind:placeholder="$store.i.t('shop.area_ph')" x-bind:aria-label="$store.i.t('shop.area_ph')">
+    </label>
+  </div>
 
   <p class="center muted" x-show="loading" x-text="$store.i.t('common.loading')"></p>
   <div class="empty card" x-show="!loading && results.length === 0" x-cloak>
@@ -24,6 +30,7 @@
           <span x-text="l.seller_name"></span>
           <span class="badge" x-text="$store.i.t('type.' + l.seller_type)"></span>
         </p>
+        <p class="muted small place" x-show="place(l)"><svg class="ico sm"><use href="#i-pin"/></svg> <span x-text="place(l)"></span></p>
         <div class="row between">
           <strong class="price" x-text="$store.i.money(l.unit_price_cents)"></strong>
           <span class="muted small" x-text="$store.i.t('shop.stock', { n: l.available })"></span>

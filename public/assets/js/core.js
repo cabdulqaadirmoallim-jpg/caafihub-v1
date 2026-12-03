@@ -203,6 +203,9 @@
   }
   function isEmail(s) { return /^[^\s@]+@[^\s@]+$/.test(String(s || '').trim()); }
 
+  // City / district, mirroring Input::place: 2-60 characters after trimming and collapsing spaces.
+  function placeOk(s) { const v = String(s || '').trim().replace(/\s+/g, ' '); return v.length >= 2 && v.length <= 60; }
+
   // Delivery details, mirroring OrderController::store: address 5-300 chars; phone = digits with an optional
   // leading + and single spaces/dashes between digits, 7-15 digits in total.
   function deliveryOk(address, phone) {
@@ -352,7 +355,7 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor,
-    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, shelfStatus: shelfStatus,
+    money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
   };

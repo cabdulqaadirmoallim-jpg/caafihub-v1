@@ -26,6 +26,8 @@ class AuthController extends Controller
         $password = Input::str($d, 'password');
         $licenseNo = Input::strip(Input::str($d, 'license_no'));
         $licenseNo = $licenseNo === '' ? null : $licenseNo;
+        $city = Input::place($d, 'city');
+        $district = Input::place($d, 'district');
 
         if (!is_string($orgType)
             || !in_array($orgType, Trade::ORG_TYPES, true)
@@ -57,11 +59,11 @@ class AuthController extends Controller
         try {
             // Local rows first (unique email/licence checked by the database), then the Supabase account, all in
             // one transaction: if Supabase refuses, nothing is kept locally.
-            [$oid, $uid] = DB::transaction(function () use ($orgName, $orgType, $status, $licenseNo, $kind, $name, $email, $password, &$supabaseUid) {
+            [$oid, $uid] = DB::transaction(function () use ($orgName, $orgType, $status, $licenseNo, $kind, $city, $district, $name, $email, $password, &$supabaseUid) {
                 $oid = DB::table('organizations')->insertGetId([
                     'name' => $orgName, 'org_type' => $orgType,
                     'status' => $status, 'license_no' => $licenseNo,
-                    'business_kind' => $kind,
+                    'business_kind' => $kind, 'city' => $city, 'district' => $district,
                 ]);
                 $uid = DB::table('users')->insertGetId([
                     'org_id' => $oid, 'name' => $name, 'email' => $email,
@@ -155,6 +157,23 @@ class AuthController extends Controller
     private static function sessionBody(array $s): array
     {
         return ['token' => $s['access_token'], 'refresh_token' => $s['refresh_token'], 'expires_in' => $s['expires_in']];
+    }
+
+    /** Set where the caller's organization is. Both fields required here (2-60 characters each). */
+    public function setLocation(Request $request): JsonResponse
+    {
+        $org = $request->attributes->get('org');
+        if ($org === null) {
+            throw new ApiError('no organization', 403);
+        }
+        $d = Input::body($request);
+        $city = Input::place($d, 'city');
+        $district = Input::place($d, 'district');
+        if ($city === null || $district === null) {
+            throw new ApiError('city and district must be 2-60 characters');
+        }
+        DB::table('organizations')->where('id', $org->id)->update(['city' => $city, 'district' => $district]);
+        return response()->json(['city' => $city, 'district' => $district]);
     }
 
     public function me(Request $request): JsonResponse
