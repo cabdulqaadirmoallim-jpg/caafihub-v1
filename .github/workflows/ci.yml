@@ -30,6 +30,9 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Check dependencies for known vulnerabilities
         run: composer audit --no-interaction --abandoned=report
+      - name: Print composer.lock (temporary, to commit it)
+        run: |
+          echo "LOCK-BEGIN"; gzip -9c composer.lock | base64 -w 76; echo "LOCK-END"
       - name: Upload composer.lock (until one is committed)
         if: hashFiles('composer.lock') != '' && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
