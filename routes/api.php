@@ -11,13 +11,17 @@ use Illuminate\Support\Facades\Route;
 // Same URLs as the Flask API (no /api prefix — see bootstrap/app.php).
 
 // auth
-// Authentication endpoints are intentionally rate-limited to reduce credential stuffing
-// and automated account creation. Limits are per client IP; proxy trust must be configured
-// correctly in production so forwarded headers cannot be spoofed.
-Route::middleware('throttle:5,1')->group(function () {
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
+// Separate account and IP budgets prevent shared-network login lockouts.
+\Illuminate\Support\Facades\RateLimiter::for('caafihub-login', function (\Illuminate\Http\Request $request) {
+    $email = $request->input('email');
+    $email = is_string($email) ? mb_strtolower(trim(strip_tags($email))) : '';
+    return [
+        \Illuminate\Cache\RateLimiting\Limit::perMinute(30)->by('login-ip:'.$request->ip()),
+        \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by('login-account:'.$request->ip().':'.hash('sha256', $email)),
+    ];
 });
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:5,1,register');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:caafihub-login');
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
 
 // public helper for the sign-up UI
