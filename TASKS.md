@@ -5,7 +5,7 @@ Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent,
 | T01 | Reconcile open PRs and latest main | ChatGPT/Codex | TODO |
 | T02 | Verify Railway deployed SHA, health and CI release gate | ChatGPT/Codex | TODO |
 | T03 | Audit Supabase login, registration, linking, refresh, logout and role isolation in test environment | ChatGPT/Codex | TODO |
-| T04 | Audit actual frontend, responsive UX, accessibility and Somali/English flows | Claude | TODO |
+| T04 | Audit actual frontend, responsive UX, accessibility and Somali/English flows | Claude | IN_PROGRESS (Claude, feat/claude-react-step1, PR #20 draft; overlaps #19, owner to choose) |
 | T05 | Independent backend/security review and regression tests | Claude | IN_PROGRESS (Claude, docs/claude-review-pr17, 2026-12-04 01:40 UTC; reviews posted on #10, #15, #17) |
 | T06 | Verify payment provider contracts, webhook authenticity, idempotency, refunds and settlement | ChatGPT/Codex | TODO |
 | T07 | Browser end-to-end tests for customer, retailer, wholesaler, clinic and admin | Shared | TODO |

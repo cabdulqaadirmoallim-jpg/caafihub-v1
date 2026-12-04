@@ -48,3 +48,16 @@ Known risks/blockers: branch protection on `main` is still off (owner action), s
 The Railway trial is ending; the owner must upgrade or move.
 Next action: owner reviews #17, then this PR. Claude starts T04 (frontend/UX/i18n audit) after approval.
 Approval needed: owner, to merge #17 and this PR (docs only).
+
+## 2026-12-04 01:50 UTC | Claude | T04 | feat/claude-react-step1 | base 7e8d44b | head 57fcb93 | PR #20 (draft)
+Scope: React migration step 1 (owner-approved parallel migration). Adds `frontend/` (React 19, TS 7, Tailwind 4, Vite 8,
+pinned, lockfile) and a `react` job in `.github/workflows/ci.yml`. No backend, routing, Blade or Railway change.
+Design: business rules and texts are shared, not copied. `public/assets/js/core.js` and `i18n.js` are loaded as `virtual:ch-core`.
+Login screen ported, with the same keys, API and redirect as Blade.
+Tests: local typecheck clean; Vitest 11/11; build passes (no eval or inline script, CSP-compatible); `tests/js` 34/34.
+GitHub Actions on 57fcb93: `php` ✅, `js` ✅, `react` ✅.
+Overlap: ChatGPT opened #19 (`frontend-react/`, static preview) at the same time. A comparison review is posted on #19.
+**Owner to choose one scaffold.** I did not touch #19's branch. (The branch name `feat/react-frontend-migration` was already
+taken by #19, so this work is on `feat/claude-react-step1`.)
+Next: register wizard (step 2), after the owner picks the scaffold.
+Approval needed: owner, to choose between #19 and #20 (neither should merge before that).
