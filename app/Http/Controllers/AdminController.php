@@ -28,6 +28,9 @@ class AdminController extends Controller
         if (!is_string($st) || !in_array($st, ['verified', 'suspended', 'pending'], true)) {
             throw new ApiError('status must be verified, suspended or pending');
         }
+        if ($en && !Trade::policyAllows($s, $b)) {
+            throw new ApiError('Trade relationship is not allowed', 403);
+        }
         $admin = $request->attributes->get('user');
         DB::transaction(function () use ($st, $oid, $admin) {
             $before = DB::selectOne('SELECT status FROM organizations WHERE id=? FOR UPDATE', [(int) $oid]);
