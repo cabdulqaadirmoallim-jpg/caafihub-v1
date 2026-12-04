@@ -11,7 +11,7 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 ## Run — 2026-12-04 ~16:20 UTC | feat/claude-redesign | commits 8a652ff + review fixes | local (not CI) | Claude
 - `node --test tests/js/*.test.mjs`: 37 passed / 0 failed.
 - `vendor/bin/phpunit` (PostgreSQL 16, local): 60 tests, OK.
-- Browser E2E (Playwright/Chromium, app served locally, synthetic data created through the API, local Supabase stand-in): 74 checks passed / 0 failed at 1280×860 and 390×844; no page errors, no console errors, no HTTP ≥ 400.
+- Browser E2E (Playwright/Chromium, app served locally, synthetic data created through the API, local Supabase stand-in): 76 checks passed / 0 failed at 1280×860 and 390×844; no page errors, no console errors, no HTTP ≥ 400.
 - NOT RUN: live Railway, live Supabase, real payments, Safari/Firefox, older Android browsers. GitHub Actions result to be added from the PR.
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.

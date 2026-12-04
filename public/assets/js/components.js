@@ -284,7 +284,8 @@ document.addEventListener('alpine:init', function () {
         try { this.results = await CH.api('GET', '/listings' + qs); } catch (e) { fail(e); } finally { this.loading = false; }
       },
       sync() {
-        this.lines = cart.lines().slice();
+        // fresh copies: the cart mutates its line objects in place, which Alpine cannot see (stale qty/line totals)
+        this.lines = cart.lines().map(function (l) { return Object.assign({}, l); });
         this.total = cart.total();
         this.count = cart.count();
         this.seller = cart.state().seller_name || '';
