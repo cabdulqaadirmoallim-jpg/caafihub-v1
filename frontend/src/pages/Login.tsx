@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import CH from 'virtual:ch-core';
 import { useI18n } from '../lib/i18n';
 import { LangSwitch } from '../components/LangSwitch';
@@ -94,7 +95,7 @@ export function Login() {
           </form>
 
           <p className="text-center text-sm text-muted">
-            {t('login.no_account')} <a href="/register" className="font-semibold text-brand hover:underline">{t('login.create')}</a>
+            {t('login.no_account')} <Link to="/register" className="font-semibold text-brand hover:underline">{t('login.create')}</Link>
           </p>
         </div>
       </section>

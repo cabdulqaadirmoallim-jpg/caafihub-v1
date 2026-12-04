@@ -27,6 +27,8 @@ declare module 'virtual:ch-core' {
     logout(): Promise<void>;
     homeFor(me: Me | null): string;
     isEmail(s: string): boolean;
+    placeOk(s: string): boolean;
+    passwordStrength(pw: string): { score: number; ok: boolean };
     money(cents: number, currency?: string): string;
   }
   const core: Core;
