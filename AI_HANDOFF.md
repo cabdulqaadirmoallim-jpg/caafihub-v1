@@ -70,3 +70,11 @@ GitHub Actions on 7d759f9: `php` ✅, `js` ✅, `react` ✅.
 Found: the Blade register deep-link map lacks `manufacturer` (landing card doesn't preselect it). Not changed; reported in #21.
 Next: step 3, shop + cart + checkout.
 Approval needed: owner, to merge #20, then #21.
+
+## 2026-12-04 — Claude — React migration step 3 (shop, cart, checkout)
+- PR #22 (draft), branch `feat/claude-react-step3-shop`, base `feat/claude-react-step2-register`, commit `2f60328`.
+- Scope: `/app/shop` behind a session gate; search + area (stale replies ignored); cart shared with Blade (`ch.cart`); one-seller rule; checkout with delivery, cash/mobile money, pay later per credit rules; exact `POST /orders` body via `cart.payload`.
+- Verified: typecheck clean; Vitest 34/34 (16 shop tests); build OK, no eval; `tests/js` 34/34; GitHub Actions php/js/react all green on `2f60328`.
+- Independent review found and I fixed (with regression tests): ghost cart after a failed seller switch (could POST `items: []`), and quantity box showing a value different from the order.
+- Open: React page has no `ch-currency` meta until Laravel serves /app (step 8) — shows USD meanwhile. Same `sync()` omission exists in Blade `shop.add()` (server rejects empty order; harmless) — not changed.
+- Not deployed. Nothing touched on Railway.
