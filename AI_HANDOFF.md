@@ -78,3 +78,10 @@ Approval needed: owner, to merge #20, then #21.
 - Independent review found and I fixed (with regression tests): ghost cart after a failed seller switch (could POST `items: []`), and quantity box showing a value different from the order.
 - Open: React page has no `ch-currency` meta until Laravel serves /app (step 8) — shows USD meanwhile. Same `sync()` omission exists in Blade `shop.add()` (server rejects empty order; harmless) — not changed.
 - Not deployed. Nothing touched on Railway.
+
+## 2026-12-04 05:25 EAT — Claude — merges approved by the owner
+- Owner instruction: "Approve what needs approvals that is agreed and merge what needs merge."
+- Merged to main, in order: #18 → #17 (AI docs), #21 → #20 (React steps 1–2), #22 (React step 3; merged by the owner account after I retargeted it to main — same reviewed commit 2f60328), #10 (require `exp` on Supabase tokens), #11 (actions/checkout v7), #12 (actions/setup-node v6, rebased by Dependabot after a conflict with #11).
+- Verified: GitHub Actions php/js/react green on final main `a44cffd`; Railway deployment of `a44cffd` = SUCCESS (healthcheck `/up`).
+- React is merged but NOT served (step 8 still needs owner approval). No end-to-end signed-in production test yet (T02).
+- Not merged, on purpose: #13 (Laravel 13 major — staging first), #14 (PHPUnit 13 — php CI fails), #15 (php/js CI fail; undefined `$en`).
