@@ -1,0 +1,15 @@
+# Shared task board
+Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent, branch and timestamp before editing. DONE requires evidence and applicable approval.
+| ID | Task | Proposed owner | Status |
+|---|---|---|---|
+| T01 | Reconcile open PRs and latest main | ChatGPT/Codex | TODO |
+| T02 | Verify Railway deployed SHA, health and CI release gate | ChatGPT/Codex | TODO |
+| T03 | Audit Supabase login, registration, linking, refresh, logout and role isolation in test environment | ChatGPT/Codex | TODO |
+| T04 | Audit actual frontend, responsive UX, accessibility and Somali/English flows | Claude | IN_PROGRESS (Claude, feat/claude-react-step1, PR #20 draft; overlaps #19, owner to choose) |
+| T05 | Independent backend/security review and regression tests | Claude | IN_PROGRESS (Claude, docs/claude-review-pr17, 2026-12-04 01:40 UTC; reviews posted on #10, #15, #17) |
+| T06 | Verify payment provider contracts, webhook authenticity, idempotency, refunds and settlement | ChatGPT/Codex | TODO |
+| T07 | Browser end-to-end tests for customer, retailer, wholesaler, clinic and admin | Shared | TODO |
+| T08 | Verify prescription controls, seller licensing, privacy and local regulatory requirements | Shared + owner | TODO |
+| T09 | Verify backup/restore, migrations, monitoring and rollback | ChatGPT/Codex | TODO |
+| T10 | Owner-approved release readiness review | Shared + owner | TODO |
+Do not infer completion from a green CI run alone. No live payments or production data mutation during tests.
