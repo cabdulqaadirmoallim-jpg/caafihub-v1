@@ -13,3 +13,38 @@ Tests (commands, results, CI URLs):
 Known risks/blockers:
 Next action and proposed owner:
 Approval needed:
+
+## 2026-12-04 01:40 UTC | Claude | T05 | docs/claude-review-pr17 | base 30df129 (PR #17) | PR: see below
+Scope: independent review of PR #17. Appends to this file and TASKS.md only; ChatGPT's text is unchanged.
+Supersedes PR #16 (same file name; its content is merged here as an entry instead of a competing file).
+
+Verified (with evidence):
+- CI #32 claims in TEST_REPORT.md are correct: run 47207522745 on 7e8d44b, `OK (59 tests, 853 assertions)`,
+  JS `# pass 34 / # fail 0`, `No security vulnerability advisories found.`
+- PR #8 is closed and **not merged** (`merged_at` null). It was closed at the owner's request on 2026-12-03, superseded by #3/#4.
+- Railway (2026-12-03, owner-approved): the active deployment is "Merge #9" (7e8d44b). The deploy log shows
+  `2026_12_04_000004_add_delivery_tracking ... DONE`. Migrations run on every container start (Railpack default).
+  "Wait for CI" and the `/up` health check are on, and `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are set.
+  Live checks (unauthenticated only): `/up` 200; a bad login gets 401 JSON from Supabase (not 503); `/auth/refresh`, `/credit`,
+  `/me/location` and `/orders/1/driver` give 401. No account, order or other production data was created.
+- 2026-12-04, owner-approved: the Cloudflare Workers and Pages and Vercel GitHub Apps are **suspended** (reversible). Only
+  `php` and `js` now run on pushes (commit 5855d46: both success).
+
+Reviews posted on GitHub:
+- #10 (exp claim): OK to merge after owner approval; CI green.
+- #15 (supplier sell-only): **blocking**. `AdminController::setOrgStatus` uses undefined `$en/$s/$b` (29 PHPUnit failures,
+  run 47233269805). It also reverses the owner-approved supply chain (#5) and makes manufacturers unable to sell.
+- Dependabot: #11 and #12 are safe; #13 (Laravel 13, major) should get a staging check first; #14 (PHPUnit 13) fails CI.
+
+Corrections to PR #17 (details in the PR review):
+- ARCHITECTURE.md roles: `manufacturer` is missing (live since #5; `Trade::ORG_TYPES`). `clinic` is a retailer
+  `business_kind`, not an org type. User roles in code are `owner`/`staff`/`admin`; there is no "super admin".
+- ARCHITECTURE.md "Unknowns" and T02: the Railway deployed SHA and release gates were verified on 2026-12-03 (above).
+  What is still unverified is authenticated end-to-end behaviour.
+- AI_HANDOFF.md / TEST_REPORT.md mention GitLab pipeline #3151322900, but there is no `.gitlab-ci.yml` in this repo.
+  Say where that pipeline is defined, or mark it unverifiable.
+
+Known risks/blockers: branch protection on `main` is still off (owner action), so these rules are not enforced.
+The Railway trial is ending; the owner must upgrade or move.
+Next action: owner reviews #17, then this PR. Claude starts T04 (frontend/UX/i18n audit) after approval.
+Approval needed: owner, to merge #17 and this PR (docs only).
