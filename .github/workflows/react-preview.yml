@@ -16,4 +16,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Capture generated lockfile
+        run: node -e 'console.log("LOCKFILE_JSON="+JSON.stringify(require("./package-lock.json")))'
       - run: npm run build
