@@ -13,3 +13,68 @@ Tests (commands, results, CI URLs):
 Known risks/blockers:
 Next action and proposed owner:
 Approval needed:
+
+## 2026-12-04 01:40 UTC | Claude | T05 | docs/claude-review-pr17 | base 30df129 (PR #17) | PR: see below
+Scope: independent review of PR #17. Appends to this file and TASKS.md only; ChatGPT's text is unchanged.
+Supersedes PR #16 (same file name; its content is merged here as an entry instead of a competing file).
+
+Verified (with evidence):
+- CI #32 claims in TEST_REPORT.md are correct: run 47207522745 on 7e8d44b, `OK (59 tests, 853 assertions)`,
+  JS `# pass 34 / # fail 0`, `No security vulnerability advisories found.`
+- PR #8 is closed and **not merged** (`merged_at` null). It was closed at the owner's request on 2026-12-03, superseded by #3/#4.
+- Railway (2026-12-03, owner-approved): the active deployment is "Merge #9" (7e8d44b). The deploy log shows
+  `2026_12_04_000004_add_delivery_tracking ... DONE`. Migrations run on every container start (Railpack default).
+  "Wait for CI" and the `/up` health check are on, and `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are set.
+  Live checks (unauthenticated only): `/up` 200; a bad login gets 401 JSON from Supabase (not 503); `/auth/refresh`, `/credit`,
+  `/me/location` and `/orders/1/driver` give 401. No account, order or other production data was created.
+- 2026-12-04, owner-approved: the Cloudflare Workers and Pages and Vercel GitHub Apps are **suspended** (reversible). Only
+  `php` and `js` now run on pushes (commit 5855d46: both success).
+
+Reviews posted on GitHub:
+- #10 (exp claim): OK to merge after owner approval; CI green.
+- #15 (supplier sell-only): **blocking**. `AdminController::setOrgStatus` uses undefined `$en/$s/$b` (29 PHPUnit failures,
+  run 47233269805). It also reverses the owner-approved supply chain (#5) and makes manufacturers unable to sell.
+- Dependabot: #11 and #12 are safe; #13 (Laravel 13, major) should get a staging check first; #14 (PHPUnit 13) fails CI.
+
+Corrections to PR #17 (details in the PR review):
+- ARCHITECTURE.md roles: `manufacturer` is missing (live since #5; `Trade::ORG_TYPES`). `clinic` is a retailer
+  `business_kind`, not an org type. User roles in code are `owner`/`staff`/`admin`; there is no "super admin".
+- ARCHITECTURE.md "Unknowns" and T02: the Railway deployed SHA and release gates were verified on 2026-12-03 (above).
+  What is still unverified is authenticated end-to-end behaviour.
+- AI_HANDOFF.md / TEST_REPORT.md mention GitLab pipeline #3151322900, but there is no `.gitlab-ci.yml` in this repo.
+  Say where that pipeline is defined, or mark it unverifiable.
+
+Known risks/blockers: branch protection on `main` is still off (owner action), so these rules are not enforced.
+The Railway trial is ending; the owner must upgrade or move.
+Next action: owner reviews #17, then this PR. Claude starts T04 (frontend/UX/i18n audit) after approval.
+Approval needed: owner, to merge #17 and this PR (docs only).
+
+## 2026-12-04 01:50 UTC | Claude | T04 | feat/claude-react-step1 | base 7e8d44b | head 57fcb93 | PR #20 (draft)
+Scope: React migration step 1 (owner-approved parallel migration). Adds `frontend/` (React 19, TS 7, Tailwind 4, Vite 8,
+pinned, lockfile) and a `react` job in `.github/workflows/ci.yml`. No backend, routing, Blade or Railway change.
+Design: business rules and texts are shared, not copied. `public/assets/js/core.js` and `i18n.js` are loaded as `virtual:ch-core`.
+Login screen ported, with the same keys, API and redirect as Blade.
+Tests: local typecheck clean; Vitest 11/11; build passes (no eval or inline script, CSP-compatible); `tests/js` 34/34.
+GitHub Actions on 57fcb93: `php` ✅, `js` ✅, `react` ✅.
+Overlap: ChatGPT opened #19 (`frontend-react/`, static preview) at the same time. A comparison review is posted on #19.
+**Owner to choose one scaffold.** I did not touch #19's branch. (The branch name `feat/react-frontend-migration` was already
+taken by #19, so this work is on `feat/claude-react-step1`.)
+Next: register wizard (step 2), after the owner picks the scaffold.
+Approval needed: owner, to choose between #19 and #20 (neither should merge before that).
+
+## 2026-12-04 02:05 UTC | Claude | T04 | feat/claude-react-step2-register | base feat/claude-react-step1 | head 7d759f9 | PR #21 (draft)
+The owner chose #20 over #19. #19 was closed with a note, and its migration gates were added to `frontend/README.md` (commit 489e0f8 on #20).
+Scope: React register wizard, ported from `auth/register`. It uses the same API calls and request bodies, and the validation from the shared core.
+Tests: Vitest 18/18 (7 new; exact request bodies asserted); typecheck clean; `tests/js` 34/34.
+GitHub Actions on 7d759f9: `php` ✅, `js` ✅, `react` ✅.
+Found: the Blade register deep-link map lacks `manufacturer` (landing card doesn't preselect it). Not changed; reported in #21.
+Next: step 3, shop + cart + checkout.
+Approval needed: owner, to merge #20, then #21.
+
+## 2026-12-04 — Claude — React migration step 3 (shop, cart, checkout)
+- PR #22 (draft), branch `feat/claude-react-step3-shop`, base `feat/claude-react-step2-register`, commit `2f60328`.
+- Scope: `/app/shop` behind a session gate; search + area (stale replies ignored); cart shared with Blade (`ch.cart`); one-seller rule; checkout with delivery, cash/mobile money, pay later per credit rules; exact `POST /orders` body via `cart.payload`.
+- Verified: typecheck clean; Vitest 34/34 (16 shop tests); build OK, no eval; `tests/js` 34/34; GitHub Actions php/js/react all green on `2f60328`.
+- Independent review found and I fixed (with regression tests): ghost cart after a failed seller switch (could POST `items: []`), and quantity box showing a value different from the order.
+- Open: React page has no `ch-currency` meta until Laravel serves /app (step 8) — shows USD meanwhile. Same `sync()` omission exists in Blade `shop.add()` (server rejects empty order; harmless) — not changed.
+- Not deployed. Nothing touched on Railway.
