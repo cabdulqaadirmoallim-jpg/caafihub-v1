@@ -41,3 +41,12 @@ CI job `react` runs all three on every PR.
 
 **Exit criteria per screen:** same API calls and payloads as the Blade screen; Somali and English; role and
 permission behaviour unchanged (server-enforced); keyboard and screen-reader usable; Vitest tests; CI green.
+
+**Migration gates** (carried over from ChatGPT's #19):
+1. Inventory each Blade screen and its API response shapes in a parity matrix before porting it.
+2. Review auth and session handling before changing anything. React calls the shared `core.js`; it does not reimplement token storage.
+3. Validate prescription restrictions, seller verification, tenant isolation and server-side permissions on every
+   ported screen. Do not add payment features the backend doesn't support.
+4. Run the existing PHP/JS checks plus the React build and tests, then component and browser E2E tests on isolated staging.
+   Owner approval is required before any routing or Railway change. Keep the Blade rollback path until React is accepted.
+
