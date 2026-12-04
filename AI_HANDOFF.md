@@ -61,3 +61,12 @@ Overlap: ChatGPT opened #19 (`frontend-react/`, static preview) at the same time
 taken by #19, so this work is on `feat/claude-react-step1`.)
 Next: register wizard (step 2), after the owner picks the scaffold.
 Approval needed: owner, to choose between #19 and #20 (neither should merge before that).
+
+## 2026-12-04 02:05 UTC | Claude | T04 | feat/claude-react-step2-register | base feat/claude-react-step1 | head 7d759f9 | PR #21 (draft)
+The owner chose #20 over #19. #19 was closed with a note, and its migration gates were added to `frontend/README.md` (commit 489e0f8 on #20).
+Scope: React register wizard, ported from `auth/register`. It uses the same API calls and request bodies, and the validation from the shared core.
+Tests: Vitest 18/18 (7 new; exact request bodies asserted); typecheck clean; `tests/js` 34/34.
+GitHub Actions on 7d759f9: `php` ✅, `js` ✅, `react` ✅.
+Found: the Blade register deep-link map lacks `manufacturer` (landing card doesn't preselect it). Not changed; reported in #21.
+Next: step 3, shop + cart + checkout.
+Approval needed: owner, to merge #20, then #21.
