@@ -47,6 +47,7 @@ const DYNAMIC = {
   'shelf.': ['ok', 'near', 'expired'], 'land.': KINDS, 'reg.d_': KINDS, 'cart.err_': ['one_seller', 'moq_gt_stock'],
   'cart.issue_': ['moq', 'stock', 'rx'], 'admin.': ['pending', 'verified', 'suspended'], 'err.': [],
   'pending.': ['pending', 'pending_d', 'suspended', 'suspended_d'],
+  'form.': ['tablet', 'capsule', 'syrup', 'sachet', 'inhaler', 'injection'], 'admin.done_': ['verified', 'suspended'],
 };
 
 test('every i18n key used by views/components exists (static + dynamic)', () => {

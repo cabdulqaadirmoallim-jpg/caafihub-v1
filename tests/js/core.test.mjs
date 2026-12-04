@@ -266,3 +266,26 @@ test('phone rule is shared by delivery and driver; event times are shown short',
   assert.equal(CH.shortTime('garbage'), '');
   assert.match(CH.shortTime('2026-12-03 14:05:09'), /^\d{1,2} (Dec|Nov) \d{2}:\d{2}$/); // local time zone of the test machine
 });
+
+test('packKind maps free-text dosage forms to a pack drawing', () => {
+  const cases = { tablet: 'tablet', Tablets: 'tablet', 'film-coated tab': 'tablet', capsule: 'capsule', Caps: 'capsule',
+    syrup: 'syrup', 'oral suspension': 'syrup', 'eye drops': 'syrup', sachet: 'sachet', powder: 'sachet',
+    inhaler: 'inhaler', 'nasal spray': 'inhaler', injection: 'injection', vial: 'injection', cream: 'box', '': 'box' };
+  for (const [form, want] of Object.entries(cases)) assert.equal(CH.packKind(form), want, form);
+  assert.equal(CH.packKind(null), 'box');
+  assert.equal(CH.packKind(undefined), 'box');
+});
+
+test('packStyle is stable per medicine and only emits two hsl() variables', () => {
+  assert.equal(CH.packStyle(7), CH.packStyle(7));
+  assert.notEqual(CH.packStyle(1), CH.packStyle(2));
+  assert.match(CH.packStyle(5), /^--pc:hsl\(\d+ 68% 46%\);--pl:hsl\(\d+ 80% 88%\)$/);
+  assert.match(CH.packStyle('x'), /^--pc:hsl\(0 /); // junk id -> a colour, never NaN
+});
+
+test('monthsLeft counts calendar months to expiry', () => {
+  assert.equal(CH.monthsLeft('2026-12-31', '2026-12-04'), 0);
+  assert.equal(CH.monthsLeft('2027-01-01', '2026-12-31'), 1);
+  assert.equal(CH.monthsLeft('2027-12-15', '2026-12-04'), 12);
+  assert.equal(CH.monthsLeft('2026-10-01', '2026-12-04'), -2);
+});

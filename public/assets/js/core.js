@@ -334,6 +334,29 @@
     return null;
   }
 
+  // ---------- redesign helpers (pure; tested) ----------
+  // medicines.form is free text typed by an admin; map it to one of the pack drawings (#pk-*)
+  const PACKS = [
+    ['capsule', /caps|kaabsuul/i], ['syrup', /syrup|suspension|solution|liquid|drops?|sharoobo/i],
+    ['sachet', /sachet|powder|granule|bac/i], ['inhaler', /inhal|spray|buufin/i],
+    ['injection', /inject|vial|ampoule|ampule|irbad/i], ['tablet', /tab|kiniin|lozenge/i],
+  ];
+  function packKind(form) {
+    const f = String(form || '');
+    for (let i = 0; i < PACKS.length; i++) if (PACKS[i][1].test(f)) return PACKS[i][0];
+    return 'box';
+  }
+  // a stable colour per medicine (same medicine = same pack colour everywhere)
+  function packStyle(id) {
+    const h = (Math.abs(Number(id) || 0) * 137) % 360;
+    return '--pc:hsl(' + h + ' 68% 46%);--pl:hsl(' + h + ' 80% 88%)';
+  }
+  // whole months from today's month to the expiry month (0 = expires this month, negative = past)
+  function monthsLeft(expiryISO, todayISO) {
+    const e = String(expiryISO).split('-'); const t = String(todayISO).split('-');
+    return (+e[0] - +t[0]) * 12 + (+e[1] - +t[1]);
+  }
+
   function groupInventory(rows) { // /my/inventory is one row per (listing, batch)
     const by = {};
     const out = [];
@@ -341,7 +364,7 @@
       let g = by[r.listing_id];
       if (!g) {
         g = by[r.listing_id] = {
-          listing_id: r.listing_id, name: r.name, strength: r.strength,
+          listing_id: r.listing_id, name: r.name, strength: r.strength, form: r.form,
           unit_price_cents: r.unit_price_cents, min_order_qty: r.min_order_qty, batches: [],
         };
         out.push(g);
@@ -370,5 +393,6 @@
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
+    packKind: packKind, packStyle: packStyle, monthsLeft: monthsLeft,
   };
 });
