@@ -1,0 +1,2 @@
+# CaafiHub design system — initial foundation
+Mobile-first, Somali and English, accessible native controls. Brand: teal #0F766E, navy #0F2A47, neutral background #F4F8F8, amber warnings. Use semantic headings, visible focus, labels, sufficient contrast and clear loading/error/empty states. Never use color alone for status. Reusable primitives: Button, Panel, Notice. Add form fields, navigation, tables, dialogs and status indicators as real flows are implemented. Verify keyboard, screen reader and mobile layouts before release.
