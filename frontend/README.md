@@ -29,8 +29,8 @@ CI job `react` runs all three on every PR.
 
 | Step | Screens | Blade source | Status |
 |---|---|---|---|
-| 1 | Scaffold, shared core, i18n, **Login** | `auth/login` | This PR |
-| 2 | Register wizard | `auth/register` | Next |
+| 1 | Scaffold, shared core, i18n, **Login** | `auth/login` | #20 |
+| 2 | Register wizard | `auth/register` | #21 (this) |
 | 3 | Shop + cart + checkout (customer, pharmacy, clinic, supplier "Buy") | `partials/shop` | |
 | 4 | Orders + tracking + Order again | `partials/orders` | |
 | 5 | Inventory (listings, batches) | `partials/inventory` | |
