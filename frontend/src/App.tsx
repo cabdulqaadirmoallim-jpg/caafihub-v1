@@ -6,6 +6,7 @@ import { ToastProvider } from './lib/toast';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { ShopPage } from './pages/Shop';
+import { OrdersPage } from './pages/Orders';
 
 /* Routes are relative to the /app/ base. Screens not migrated yet stay on the Blade UI. */
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/shop" element={<Authed><ShopPage /></Authed>} />
+        <Route path="/orders" element={<Authed><OrdersPage /></Authed>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </ToastProvider>
