@@ -30,13 +30,13 @@ CI job `react` runs all three on every PR.
 | Step | Screens | Blade source | Status |
 |---|---|---|---|
 | 1 | Scaffold, shared core, i18n, **Login** | `auth/login` | #20 |
-| 2 | Register wizard | `auth/register` | #21 (this) |
-| 3 | Shop + cart + checkout (customer, pharmacy, clinic, supplier "Buy") | `partials/shop` | |
+| 2 | Register wizard | `auth/register` | #21 |
+| 3 | Shop + cart + checkout (customer, pharmacy, clinic, supplier "Buy") | `partials/shop` | #22 |
 | 4 | Orders + tracking + Order again | `partials/orders` | |
 | 5 | Inventory (listings, batches) | `partials/inventory` | |
 | 6 | Credit | `partials/credit` | |
 | 7 | Admin (businesses, trade map, catalog) | `partials/admin` | |
-| 8 | Serve `/app` from Laravel in production (build step on Railway), browser E2E per role | — | Needs owner approval |
+| 8 | Serve `/app` from Laravel in production (build step on Railway), **inject `<meta name="ch-currency">`** (React reads the currency from it like Blade; without it, it shows USD), browser E2E per role | — | Needs owner approval |
 | 9 | Switch the default routes to React; retire Blade screens one by one | — | Needs owner approval |
 
 **Exit criteria per screen:** same API calls and payloads as the Blade screen; Somali and English; role and
