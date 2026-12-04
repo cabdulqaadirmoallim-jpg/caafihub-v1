@@ -21,7 +21,7 @@
   @yield('body')
 
   @include('partials.confirm')
-  <div class="toasts" aria-live="polite">
+  <div class="toasts" aria-live="polite" x-data>
     <template x-for="t in $store.app.toasts" x-bind:key="t.id">
       <div class="toast" x-bind:class="t.type" x-text="t.msg"></div>
     </template>

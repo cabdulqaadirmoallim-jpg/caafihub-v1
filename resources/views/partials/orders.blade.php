@@ -37,7 +37,7 @@
         <div class="row wrap">
           <input type="checkbox" class="check" style="width:22px;height:22px;accent-color:var(--blue)" x-show="canPick(o)" x-bind:checked="sel.indexOf(o.id) >= 0" x-on:change="toggleSel(o.id)" x-bind:aria-label="$store.i.t('orders.pick', { id: o.id })">
           <button type="button" class="btn ghost sm" x-on:click="open(o.id)"><strong x-text="'#' + o.id"></strong></button>
-          <span class="who" x-text="o.my_role === 'buyer' ? o.seller_name : o.buyer_name"></span>
+          <span class="party" x-text="o.my_role === 'buyer' ? o.seller_name : o.buyer_name"></span>
           <span class="pill" x-show="both" x-text="$store.i.t('role.' + o.my_role)"></span>
           <span class="pill" x-bind:class="'st-' + o.status" x-text="$store.i.t('status.' + o.status)"></span>
           <span class="pill bad" x-show="o.payment_method === 'credit' && !o.paid_at && o.status !== 'cancelled' && o.due_date < today" x-text="$store.i.t('credit.overdue')"></span>
@@ -63,7 +63,7 @@
   </div>
 
   {{-- order detail --}}
-  <div class="scrim" x-show="detail" x-cloak x-on:click.self="detail = null" x-on:keydown.escape.window="detail = null">
+  <div class="scrim" x-show="detail" x-cloak x-on:click.self="detail = null" x-on:keydown.escape.window="if (!$store.app.ask) { detail = null }">
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="order-title">
       <template x-if="detail">
         <div style="display:contents">

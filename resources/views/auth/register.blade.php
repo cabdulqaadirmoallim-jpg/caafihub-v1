@@ -22,6 +22,7 @@
       <template x-for="n in lastStep" x-bind:key="n"><i x-bind:class="{ on: n <= step }"></i></template>
     </div>
 
+    <form class="stack" x-on:submit.prevent="step < lastStep ? next() : submit()" novalidate>
     {{-- step 1: account type --}}
     <section x-show="step === 1" class="stack">
       <p class="muted" x-text="$store.i.t('reg.pick')"></p>
@@ -69,11 +70,12 @@
     <div class="row between" x-show="form.org_type" x-cloak>
       <button type="button" class="btn ghost" x-on:click="back()" x-show="step > 1" x-text="$store.i.t('common.back')"></button>
       <span x-show="step === 1"></span>
-      <button type="button" class="btn pri" x-show="step < lastStep && step > 1" x-on:click="next()" x-text="$store.i.t('common.next')"></button>
-      <button type="button" class="btn buy" x-show="step === lastStep && step > 1" x-on:click="submit()" x-bind:disabled="loading">
+      <button type="submit" class="btn pri" x-show="step < lastStep && step > 1" x-text="$store.i.t('common.next')"></button>
+      <button type="submit" class="btn buy" x-show="step === lastStep && step > 1" x-bind:disabled="loading">
         <span x-text="loading ? $store.i.t('common.loading') : $store.i.t('reg.submit')"></span>
       </button>
     </div>
+    </form>
 
     <p class="center muted">
       <span x-text="$store.i.t('reg.have')"></span>

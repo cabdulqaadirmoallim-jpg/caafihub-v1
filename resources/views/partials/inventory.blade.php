@@ -71,7 +71,7 @@
   </section>
 
   {{-- new listing --}}
-  <div class="scrim" x-show="creating" x-cloak x-on:click.self="creating = false" x-on:keydown.escape.window="creating = false">
+  <div class="scrim" x-show="creating" x-cloak x-on:click.self="creating = false" x-on:keydown.escape.window="if (!$store.app.ask) { creating = false }">
     <form class="drawer" role="dialog" aria-modal="true" aria-labelledby="nl-title" x-on:submit.prevent="createListing()">
       <div class="dh"><h3 id="nl-title" x-text="$store.i.t('inv.new_listing')"></h3><span class="sp"></span>
         <button type="button" class="icon-btn" x-on:click="creating = false" x-bind:aria-label="$store.i.t('common.close')"><svg class="ico"><use href="#i-x"/></svg></button></div>
@@ -103,7 +103,7 @@
   </div>
 
   {{-- add batch --}}
-  <div class="scrim" x-show="batch.listing_id" x-cloak x-on:click.self="batch.listing_id = null" x-on:keydown.escape.window="batch.listing_id = null">
+  <div class="scrim" x-show="batch.listing_id" x-cloak x-on:click.self="batch.listing_id = null" x-on:keydown.escape.window="if (!$store.app.ask) { batch.listing_id = null }">
     <form class="drawer" role="dialog" aria-modal="true" aria-labelledby="ab-title" x-on:submit.prevent="addBatch()">
       <div class="dh"><h3 id="ab-title" x-text="$store.i.t('inv.add_batch') + (batchListing ? ' · ' + batchListing.name : '')"></h3><span class="sp"></span>
         <button type="button" class="icon-btn" x-on:click="batch.listing_id = null" x-bind:aria-label="$store.i.t('common.close')"><svg class="ico"><use href="#i-x"/></svg></button></div>

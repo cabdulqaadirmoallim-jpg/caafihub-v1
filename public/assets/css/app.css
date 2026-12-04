@@ -195,7 +195,8 @@ button.kpi:hover { border-color: var(--blue); }
 .ocard { display: grid; gap: 14px; }
 @media (max-width: 760px) {
   .top { grid-template-columns: auto 1fr; }
-  .top .loc { display: none; }
+  .top .loc { grid-column: 1 / -1; order: 4; display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+  .top .loc b { max-width: none; }
   .top .search { grid-column: 1 / -1; order: 3; }
   .top .tools { justify-self: end; }
   .top .tbtn .lbl-sm { display: none; }
@@ -275,10 +276,10 @@ button.kpi:hover { border-color: var(--blue); }
 /* fixes from the browser run (phone widths) */
 .pcard .btn { white-space: normal; text-align: center; line-height: 1.2; }
 .pcard .art .pill { z-index: 1; }
-.ocard .who { flex: 1 1 160px; font-weight: 600; }
+.ocard .party { flex: 1 1 160px; font-weight: 600; }
 .ocard .meta { flex: 1 1 220px; }
 @media (max-width: 640px) {
   .head > div:first-child { flex-basis: 100%; }
-  .ocard .who { flex-basis: calc(100% - 120px); }
+  .ocard .party { flex-basis: calc(100% - 120px); }
   .track li { font-size: 12px; }
 }

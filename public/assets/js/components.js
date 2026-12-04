@@ -50,6 +50,7 @@ document.addEventListener('alpine:init', function () {
   const ask = function (text, opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
+      if (app().ask) app().ask.resolve(false); // only one question at a time
       app().ask = { title: opts.title || '', text: text, yes: opts.yes || tr('common.yes'), danger: !!opts.danger, resolve: resolve };
     });
   };
@@ -179,12 +180,12 @@ document.addEventListener('alpine:init', function () {
           const h = CH.homeFor(me);
           if (h !== home) { location.replace(h); return; }
           app().me = me;
-          if (tabs.indexOf(this.tab) < 0) this.tab = tabs[0];
+          if (tabs.indexOf(this.tab) < 0 || (this.tab === 'buy' && !app().caps.can_buy)) this.tab = tabs[0];
           this.ready = true;
         } catch (e) { if (e.status !== 401) this.loadError = Alpine.store('i').err(e.message); }
       },
       go(t) {
-        if (tabs.indexOf(t) < 0) return; // never land on a page this role does not have
+        if (tabs.indexOf(t) < 0 || (t === 'buy' && !app().caps.can_buy)) return; // never land on a page this role does not have
         if (this.tab === t) return;
         this.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* ignore */ }
         try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }

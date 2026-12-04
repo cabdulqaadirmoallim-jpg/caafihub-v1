@@ -1,5 +1,5 @@
 {{-- Cart drawer + checkout. Lives inside a shop() scope (storefront or business "buy stock"). --}}
-<div class="scrim" x-show="cartOpen" x-cloak x-on:click.self="cartOpen = false" x-on:keydown.escape.window="cartOpen = false">
+<div class="scrim" x-show="cartOpen" x-cloak x-on:click.self="cartOpen = false" x-on:keydown.escape.window="if (!$store.app.ask) { cartOpen = false }">
   <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
     <div class="dh">
       <h3 id="cart-title" x-text="$store.i.t('cart.title')"></h3><span class="sp"></span>

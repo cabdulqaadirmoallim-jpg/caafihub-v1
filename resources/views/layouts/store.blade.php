@@ -22,7 +22,7 @@
           <button type="submit" x-text="$store.i.t('store.search')"></button>
         </form>
         <div class="tools">
-          <button type="button" class="tbtn" x-bind:class="{ on: tab === 'orders' }" x-on:click="go(tab === 'orders' ? 'shop' : 'orders')">
+          <button type="button" class="tbtn" x-bind:aria-label="$store.i.t('tab.orders')" x-bind:class="{ on: tab === 'orders' }" x-on:click="go(tab === 'orders' ? 'shop' : 'orders')">
             <svg class="ico"><use href="#i-receipt"/></svg><span class="lbl-sm" x-text="$store.i.t('tab.orders')"></span>
           </button>
           <button type="button" class="tbtn" x-on:click="$store.i.toggle()" x-bind:aria-label="$store.i.t('common.language')">
@@ -41,7 +41,7 @@
       @include('partials.cart')
 
       {{-- delivery area --}}
-      <div class="scrim" x-show="areaOpen" x-cloak x-on:click.self="areaOpen = false" x-on:keydown.escape.window="areaOpen = false">
+      <div class="scrim" x-show="areaOpen" x-cloak x-on:click.self="areaOpen = false" x-on:keydown.escape.window="if (!$store.app.ask) { areaOpen = false }">
         <form class="drawer" role="dialog" aria-modal="true" aria-labelledby="area-title" x-on:submit.prevent="saveArea()">
           <div class="dh"><h3 id="area-title" x-text="$store.i.t('store.area_title')"></h3><span class="sp"></span>
             <button type="button" class="icon-btn" x-on:click="areaOpen = false" x-bind:aria-label="$store.i.t('common.close')"><svg class="ico"><use href="#i-x"/></svg></button></div>

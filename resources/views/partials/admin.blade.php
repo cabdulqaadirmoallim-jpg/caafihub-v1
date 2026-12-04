@@ -166,7 +166,7 @@
     </table>
   </div>
 
-  <div class="scrim" x-show="adding" x-cloak x-on:click.self="adding = false" x-on:keydown.escape.window="adding = false">
+  <div class="scrim" x-show="adding" x-cloak x-on:click.self="adding = false" x-on:keydown.escape.window="if (!$store.app.ask) { adding = false }">
     <form class="drawer" role="dialog" aria-modal="true" aria-labelledby="am-title" x-on:submit.prevent="create()">
       <div class="dh"><h3 id="am-title" x-text="$store.i.t('admin.add_med')"></h3><span class="sp"></span>
         <button type="button" class="icon-btn" x-on:click="adding = false" x-bind:aria-label="$store.i.t('common.close')"><svg class="ico"><use href="#i-x"/></svg></button></div>

@@ -72,7 +72,7 @@
   </section>
 
   {{-- set / change a credit line --}}
-  <div class="scrim" x-show="form" x-cloak x-on:click.self="form = null" x-on:keydown.escape.window="form = null">
+  <div class="scrim" x-show="form" x-cloak x-on:click.self="form = null" x-on:keydown.escape.window="if (!$store.app.ask) { form = null }">
     <form class="drawer" role="dialog" aria-modal="true" aria-labelledby="cl-title" x-on:submit.prevent="save()">
       <template x-if="form">
         <div style="display:contents">
