@@ -89,9 +89,10 @@ Closed without merging (owner's decision, 2026-12-03): #2, #8 (superseded by #3/
   started. I need the owner's decision before beginning one.
 - **No GitLab CI/CD in this repo.** There is no `.gitlab-ci.yml`; tests run on **GitHub Actions** (`.github/workflows/ci.yml`,
   jobs `php` + `js`). If GitLab should run them, a GitLab mirror and a `.gitlab-ci.yml` are needed.
-- **Two extra checks fail on every PR and on `main`:** "Workers Builds: caafihub-v1" (Cloudflare Workers) and a
-  Dependabot run. Cloudflare Workers can't build this PHP app. Somebody connected it to the repo; it is not part of the
-  deploy path (Railway). Either disconnect it or ignore it; it must not be made a required check.
+- **Extra checks:** "Workers Builds: caafihub-v1" (Cloudflare Workers) failed on every PR and on `main`, because Cloudflare
+  can't build this PHP app. **Resolved 2026-12-04:** with the owner's approval, the *Cloudflare Workers and Pages* and
+  *Vercel* GitHub Apps were **suspended** (not uninstalled; reversible under GitHub → Settings → Applications →
+  Installed GitHub Apps → Unsuspend). Railway and GitHub Actions are unchanged.
 
 ### 4. Open items (not done)
 - Owner: Railway trial ("26 days or $4.84 left" on 2026-12-03). Upgrade to Hobby or move hosts before it ends.
