@@ -289,3 +289,31 @@ test('monthsLeft counts calendar months to expiry', () => {
   assert.equal(CH.monthsLeft('2027-12-15', '2026-12-04'), 12);
   assert.equal(CH.monthsLeft('2026-10-01', '2026-12-04'), -2);
 });
+
+test('admin roles: scope, landing page and allowed pages', () => {
+  assert.equal(CH.adminScope('admin'), 'super');
+  assert.equal(CH.adminScope('admin_reviewer'), 'reviewer');
+  assert.equal(CH.adminScope('admin_support'), 'support');
+  assert.equal(CH.adminScope('owner'), null);
+  assert.equal(CH.adminScope(undefined), null);
+  for (const role of ['admin', 'admin_reviewer', 'admin_support']) {
+    assert.equal(CH.homeFor({ user: { role }, org: null }), '/admin', role);
+  }
+  assert.equal(CH.homeFor({ user: { role: 'staff' }, org: null }), '/login'); // a business user without a business
+  assert.deepEqual(CH.adminTabs('reviewer'), ['review']);
+  assert.deepEqual(CH.adminTabs('support'), ['orders']);
+  assert.equal(CH.adminTabs('super')[0], 'overview');
+  assert.ok(CH.adminTabs('super').includes('risk') && CH.adminTabs('super').includes('log'));
+  assert.deepEqual(CH.adminTabs(null), []);
+  const t = CH.adminTabs('super'); t.push('x'); assert.ok(!CH.adminTabs('super').includes('x')); // callers get a copy
+});
+
+test('reasonOk matches the API rule for suspension reasons', () => {
+  assert.equal(CH.reasonOk('Licence expired'), true);
+  assert.equal(CH.reasonOk('   '), false);
+  assert.equal(CH.reasonOk(''), false);
+  assert.equal(CH.reasonOk(null), false);
+  assert.equal(CH.reasonOk('x'.repeat(500)), true);
+  assert.equal(CH.reasonOk('x'.repeat(501)), false);
+  assert.equal(CH.reasonOk('a\0b'), false);
+});

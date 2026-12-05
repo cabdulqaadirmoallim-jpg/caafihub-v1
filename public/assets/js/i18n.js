@@ -369,5 +369,38 @@
     'log.approved': 'La ansixiyay', 'log.rejected': 'La diiday', 'log.suspended': 'La hakiyay', 'log.reinstated': 'Dib loo celiyay', 'log.set_pending': 'Loo celiyay sugitaan',
     'log.trade_on': 'Ganacsi la furay', 'log.trade_off': 'Ganacsi la xidhay', 'log.medicine': 'Dawo lagu daray',
   });
+
+  Object.assign(en, {
+    'tab.orders': 'Orders', 'tab.risk': 'Credit and expiry',
+    'admin.scope_super': 'Super admin', 'admin.scope_reviewer': 'Reviewer', 'admin.scope_support': 'Support (read only)',
+    'admin.suspend_t': 'Suspend this business?', 'admin.reason': 'Reason (only admins see it)', 'admin.reason_ph': 'e.g. Licence expired',
+    'admin.reason_err': 'Enter a reason (up to 500 characters).', 'admin.reviewer_note': 'You can approve businesses. A super admin handles rejections.',
+    'admin.k_stuck': 'Orders open over 24 h', 'admin.k_overdue': 'Pay-later overdue', 'admin.k_expiry': 'Batches expiring within 30 days',
+    'admin.orders_t': 'All orders', 'admin.orders_d': 'Every order on CaafiHub. Customer names, addresses and phone numbers are never shown.',
+    'admin.orders_d_support': 'Order status across CaafiHub, without business names or payments.',
+    'admin.orders_note': 'Admins can see orders but not change them; the buyer and seller move each order forward.',
+    'admin.stuck': 'Open over 24 h', 'admin.stuck_pill': 'Over 24 h', 'admin.no_orders': 'No orders here.', 'admin.more': 'Show more',
+    'admin.not_ready': 'This page needs the latest server update.',
+    'admin.risk_t': 'Credit and expiry', 'admin.risk_d': 'Pay-later balances that are overdue or at their limit, and stock close to expiry.',
+    'admin.credit_risk': 'Pay-later at risk', 'admin.no_credit_risk': 'No overdue or maxed-out credit.', 'admin.at_limit': 'At the limit',
+    'admin.expiry_risk': 'Batches near or past expiry', 'admin.no_expiry_risk': 'No stock expires in this window.', 'admin.listing_off': 'Listing off',
+    'admin.expires_in': 'Expires in {n} days',
+  });
+  Object.assign(so, {
+    'tab.orders': 'Dalabyo', 'tab.risk': 'Deynta iyo dhicitaanka',
+    'admin.scope_super': 'Maamulaha sare', 'admin.scope_reviewer': 'Dib-u-eeye', 'admin.scope_support': 'Taageero (akhris keliya)',
+    'admin.suspend_t': 'Ma hakinaysaa ganacsigan?', 'admin.reason': 'Sababta (maamulayaasha oo keliya ayaa arka)', 'admin.reason_ph': 'tusaale: ruqsaddii way dhacday',
+    'admin.reason_err': 'Geli sabab (ilaa 500 xaraf).', 'admin.reviewer_note': 'Waad ansixin kartaa ganacsiyada. Diidmada waxaa qabta maamulaha sare.',
+    'admin.k_stuck': 'Dalabyo furan in ka badan 24 saac', 'admin.k_overdue': 'Bixi-dambe waqtigii dhaafay', 'admin.k_expiry': 'Batch-yo dhacaya 30 maalmood gudahood',
+    'admin.orders_t': 'Dhammaan dalabyada', 'admin.orders_d': 'Dalab kasta oo CaafiHub ku jira. Magacyada, cinwaannada iyo taleefannada macaamiisha weligood lama muujiyo.',
+    'admin.orders_d_support': 'Xaaladda dalabyada CaafiHub, iyadoo aan la muujin magacyada ganacsiyada iyo lacag bixinta.',
+    'admin.orders_note': 'Maamulayaashu way arkaan dalabyada laakiin ma beddeli karaan; iibsadaha iyo iibiyaha ayaa dalab kasta hore u socodsiiya.',
+    'admin.stuck': 'Furan in ka badan 24 saac', 'admin.stuck_pill': 'In ka badan 24 saac', 'admin.no_orders': 'Dalab halkan ma jiro.', 'admin.more': 'Muuji wax kale',
+    'admin.not_ready': 'Boggani wuxuu u baahan yahay cusboonaysiinta ugu dambaysay ee server-ka.',
+    'admin.risk_t': 'Deynta iyo dhicitaanka', 'admin.risk_d': 'Haraaga bixi-dambe ee waqtigoodii dhaafay ama xadka gaaray, iyo bakhaarka dhicitaanka ku dhow.',
+    'admin.credit_risk': 'Bixi-dambe khatar ku jira', 'admin.no_credit_risk': 'Ma jirto deyn waqtigeedii dhaaftay ama xadka gaartay.', 'admin.at_limit': 'Xadka ayuu gaaray',
+    'admin.expiry_risk': 'Batch-yo dhicitaan ku dhow ama dhacay', 'admin.no_expiry_risk': 'Bakhaar dhacaya muddadan ma jiro.', 'admin.listing_off': 'Liiska waa xiran yahay',
+    'admin.expires_in': 'Wuxuu dhacayaa {n} maalmood kadib',
+  });
   return { en: en, so: so };
 });

@@ -170,9 +170,22 @@
   }
 
   // Which dashboard a logged-in user belongs on.
+  // platform admin roles (no organization). 'admin' is the Super Admin; the server enforces every scope.
+  const ADMIN_ROLES = { admin: 'super', admin_reviewer: 'reviewer', admin_support: 'support' };
+  function adminScope(role) { return ADMIN_ROLES[role] || null; }
+  // admin pages each scope can open, in menu order (first = landing page); mirrors the API's route scopes
+  const ADMIN_TABS = {
+    super: ['overview', 'review', 'orgs', 'orders', 'risk', 'trade', 'medicines', 'log'],
+    reviewer: ['review'],
+    support: ['orders'],
+  };
+  function adminTabs(scope) { return (ADMIN_TABS[scope] || []).slice(); }
+  // a moderation note: 1..500 characters after trimming, no NUL (same rule as the API)
+  function reasonOk(v) { const t = String(v == null ? '' : v).trim(); return t.length >= 1 && t.length <= 500 && t.indexOf('\0') < 0; }
+
   function homeFor(me) {
     if (!me || !me.user) return '/login';
-    if (me.user.role === 'admin') return '/admin';
+    if (adminScope(me.user.role)) return '/admin';
     const org = me.org;
     if (!org) return '/login';
     if (org.org_type === 'customer') return '/customer';
@@ -394,5 +407,6 @@
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
     packKind: packKind, packStyle: packStyle, monthsLeft: monthsLeft,
+    adminScope: adminScope, adminTabs: adminTabs, reasonOk: reasonOk,
   };
 });

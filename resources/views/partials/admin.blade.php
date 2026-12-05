@@ -2,6 +2,7 @@
      Every change is written to the activity log by the server (admin_audit_log). --}}
 
 {{-- overview --}}
+<template x-if="$store.app.canTab('overview')">
 <section x-show="tab === 'overview'" class="stack loose" x-data="adminHome()" x-on:ch-admin.window="load()">
   <div class="head"><div>
     <h2 x-text="$store.i.t('admin.overview_t')"></h2>
@@ -12,6 +13,9 @@
     <button type="button" class="kpi" x-on:click="go('orgs')"><b x-text="count('verified')"></b><span x-text="$store.i.t('admin.k_verified')"></span></button>
     <button type="button" class="kpi" x-on:click="go('orgs')"><b x-text="count('suspended')"></b><span x-text="$store.i.t('admin.k_suspended')"></span></button>
     <button type="button" class="kpi" x-on:click="go('trade')"><b x-text="enabledTrades"></b><span x-text="$store.i.t('admin.k_trades')"></span></button>
+    <button type="button" class="kpi" x-show="stuck" x-cloak x-bind:class="{ alertk: stuck && stuck.data.length }" x-on:click="go('orders')"><b x-text="many(stuck)"></b><span x-text="$store.i.t('admin.k_stuck')"></span></button>
+    <button type="button" class="kpi" x-show="credit" x-cloak x-bind:class="{ alertk: overdueTotal > 0 }" x-on:click="go('risk')"><b class="price" x-text="$store.i.money(overdueTotal)"></b><span x-text="$store.i.t('admin.k_overdue')"></span></button>
+    <button type="button" class="kpi" x-show="expiry" x-cloak x-on:click="go('risk')"><b x-text="many(expiry)"></b><span x-text="$store.i.t('admin.k_expiry')"></span></button>
   </div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px">
     <section class="panel">
@@ -45,12 +49,15 @@
     </section>
   </div>
 </section>
+</template>
 
 {{-- approvals --}}
+<template x-if="$store.app.canTab('review')">
 <section x-show="tab === 'review'" class="stack" x-data="adminReview()" x-on:ch-admin.window="load()">
   <div class="head"><div>
     <h2 x-text="$store.i.t('admin.review_t')"></h2>
     <p class="muted" x-text="$store.i.t('admin.review_d')"></p>
+    <p class="muted small" x-show="!canReject" x-text="$store.i.t('admin.reviewer_note')"></p>
   </div></div>
   <p class="center muted" x-show="loading" x-text="$store.i.t('common.loading')"></p>
   <div class="empty panel" x-show="!loading && rows.length === 0" x-cloak>
@@ -63,13 +70,15 @@
         <div class="muted small" x-text="[$store.i.t('type.' + o.org_type), o.business_kind === 'clinic' ? $store.i.t('land.clinic') : '', [o.district, o.city].filter(Boolean).join(', '), o.created_at].filter(Boolean).join(' · ')"></div>
       </div>
       <div><div class="muted tiny" x-text="$store.i.t('f.license')"></div><b x-text="o.license_no || '—'"></b></div>
-      <button type="button" class="btn danger" x-bind:disabled="busy" x-on:click="reject(o)" x-text="$store.i.t('act.reject')"></button>
+      <button type="button" class="btn danger" x-show="canReject" x-bind:disabled="busy" x-on:click="reject(o)" x-text="$store.i.t('act.reject')"></button>
       <button type="button" class="btn pri" x-bind:disabled="busy" x-on:click="approve(o)" x-text="$store.i.t('admin.approve')"></button>
     </article>
   </template>
 </section>
+</template>
 
 {{-- all businesses --}}
+<template x-if="$store.app.canTab('orgs')">
 <section x-show="tab === 'orgs'" class="stack" x-data="adminOrgs()" x-on:ch-admin.window="load()">
   <div class="head"><div><h2 x-text="$store.i.t('tab.orgs')"></h2></div></div>
   <div class="row wrap">
@@ -99,7 +108,8 @@
               <td x-text="label(o)"></td>
               <td x-text="place(o) || '—'"></td>
               <td x-text="o.license_no || '—'"></td>
-              <td><span class="pill" x-bind:class="o.status === 'verified' ? 'ok' : (o.status === 'pending' ? 'warn' : 'bad')" x-text="$store.i.t('admin.' + o.status)"></span></td>
+              <td><span class="pill" x-bind:class="o.status === 'verified' ? 'ok' : (o.status === 'pending' ? 'warn' : 'bad')" x-text="$store.i.t('admin.' + o.status)"></span>
+                <div class="tiny muted" x-show="o.suspension_reason" x-text="o.suspension_reason"></div></td>
               <td class="num">
                 <button type="button" class="btn pri sm" x-show="o.status !== 'verified'" x-bind:disabled="busy" x-on:click="set(o, 'verified')" x-text="o.status === 'suspended' ? $store.i.t('act.reinstate') : $store.i.t('admin.approve')"></button>
                 <button type="button" class="btn danger sm" x-show="o.status === 'verified'" x-bind:disabled="busy" x-on:click="set(o, 'suspended')" x-text="$store.i.t('act.suspend')"></button>
@@ -111,8 +121,115 @@
     </div>
   </div>
 </section>
+</template>
+
+{{-- all orders (Super Admin: full; Support: operational fields only — the API decides) --}}
+<template x-if="$store.app.canTab('orders')">
+<section x-show="tab === 'orders'" class="stack" x-data="adminOrders()">
+  <div class="head"><div>
+    <h2 x-text="$store.i.t('admin.orders_t')"></h2>
+    <p class="muted" x-text="full ? $store.i.t('admin.orders_d') : $store.i.t('admin.orders_d_support')"></p>
+  </div></div>
+  <div class="segs">
+    <button type="button" class="seg" x-bind:class="{ on: !status && !stuckOnly }" x-on:click="setStatus('')" x-text="$store.i.t('orders.all')"></button>
+    <button type="button" class="seg" x-bind:class="{ on: stuckOnly }" x-on:click="setStuck()" x-text="$store.i.t('admin.stuck')"></button>
+    <template x-for="s in ['placed','confirmed','shipped','delivered','cancelled']" x-bind:key="s">
+      <button type="button" class="seg" x-bind:class="{ on: status === s }" x-on:click="setStatus(s)" x-text="$store.i.t('status.' + s)"></button>
+    </template>
+  </div>
+  <div class="empty panel" x-show="missing" x-cloak><p x-text="$store.i.t('admin.not_ready')"></p></div>
+  <div class="panel" x-show="!missing">
+    <p class="center muted" x-show="loading && !rows.length" x-text="$store.i.t('common.loading')"></p>
+    <p class="muted" x-show="!loading && !rows.length" x-text="$store.i.t('admin.no_orders')"></p>
+    <div class="tbl-wrap" x-show="rows.length">
+      <table class="tbl stack-sm">
+        <thead><tr>
+          <th x-text="$store.i.t('orders.order')"></th><th x-text="$store.i.t('orders.buyer')"></th><th x-text="$store.i.t('orders.seller')"></th>
+          <th class="num" x-show="full" x-text="$store.i.t('cart.total')"></th><th x-show="full" x-text="$store.i.t('cart.pay')"></th>
+          <th x-text="$store.i.t('orders.status')"></th><th x-text="$store.i.t('orders.placed_at')"></th>
+        </tr></thead>
+        <tbody>
+          <template x-for="o in rows" x-bind:key="o.id">
+            <tr>
+              <td><b x-text="'#' + o.id"></b></td>
+              <td x-text="party(o.buyer_name, o.buyer_type)"></td>
+              <td x-text="party(o.seller_name, o.seller_type)"></td>
+              <td class="num price" x-show="full" x-text="$store.i.money(o.total_cents)"></td>
+              <td x-show="full"><span x-text="o.payment_method ? $store.i.t('pay.' + o.payment_method) : ''"></span>
+                <span class="pill bad" x-show="o.payment_method === 'credit' && !o.paid_at && o.status !== 'cancelled' && o.due_date && o.due_date < today" x-text="$store.i.t('credit.overdue')"></span></td>
+              <td><span class="pill" x-bind:class="'st-' + o.status" x-text="$store.i.t('status.' + o.status)"></span>
+                <span class="pill bad" x-show="Number(o.stuck) === 1" x-text="$store.i.t('admin.stuck_pill')"></span></td>
+              <td class="nowrap" x-text="o.created_at"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div class="center" style="margin-top:12px" x-show="more"><button type="button" class="btn ghost" x-bind:disabled="loading" x-on:click="next()" x-text="$store.i.t('admin.more')"></button></div>
+  </div>
+  <p class="muted small" x-text="$store.i.t('admin.orders_note')"></p>
+</section>
+</template>
+
+{{-- credit and expiry risk (Super Admin) --}}
+<template x-if="$store.app.canTab('risk')">
+<section x-show="tab === 'risk'" class="stack loose" x-data="adminRisk()">
+  <div class="head"><div>
+    <h2 x-text="$store.i.t('admin.risk_t')"></h2>
+    <p class="muted" x-text="$store.i.t('admin.risk_d')"></p>
+  </div></div>
+  <div class="empty panel" x-show="credit.missing" x-cloak><p x-text="$store.i.t('admin.not_ready')"></p></div>
+  <section class="panel" x-show="!credit.missing">
+    <h3 style="margin-bottom:8px" x-text="$store.i.t('admin.credit_risk')"></h3>
+    <p class="muted" x-show="!credit.loading && !credit.rows.length" x-text="$store.i.t('admin.no_credit_risk')"></p>
+    <div class="tbl-wrap" x-show="credit.rows.length">
+      <table class="tbl stack-sm">
+        <thead><tr><th x-text="$store.i.t('orders.buyer')"></th><th x-text="$store.i.t('buy.supplier')"></th><th class="num" x-text="$store.i.t('credit.limit')"></th>
+          <th class="num" x-text="$store.i.t('credit.owed')"></th><th class="num" x-text="$store.i.t('credit.overdue')"></th><th x-text="$store.i.t('orders.status')"></th></tr></thead>
+        <tbody>
+          <template x-for="c in credit.rows" x-bind:key="c.id">
+            <tr><td><b x-text="c.buyer_name"></b></td><td x-text="c.seller_name"></td>
+              <td class="num price" x-text="$store.i.money(c.limit_cents)"></td><td class="num price" x-text="$store.i.money(c.owed_cents)"></td>
+              <td class="num price bad-t" x-text="$store.i.money(c.overdue_cents)"></td>
+              <td><span class="pill bad" x-show="Number(c.overdue_cents) > 0" x-text="$store.i.t('credit.overdue')"></span>
+                <span class="pill warn" x-show="Number(c.overdue_cents) === 0" x-text="$store.i.t('admin.at_limit')"></span>
+                <span class="pill" x-show="!Number(c.active)" x-text="$store.i.t('credit.paused')"></span></td></tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div class="center" style="margin-top:12px" x-show="credit.more"><button type="button" class="btn ghost" x-on:click="credit.next()" x-text="$store.i.t('admin.more')"></button></div>
+  </section>
+  <section class="panel" x-show="!expiry.missing">
+    <div class="row wrap between" style="margin-bottom:8px">
+      <h3 x-text="$store.i.t('admin.expiry_risk')"></h3>
+      <div class="segs"><template x-for="n in [30, 60, 90]" x-bind:key="n">
+        <button type="button" class="seg" x-bind:class="{ on: expiry.days === n }" x-on:click="setDays(n)" x-text="$store.i.t('credit.days', { n: n })"></button>
+      </template></div>
+    </div>
+    <p class="muted" x-show="!expiry.loading && !expiry.rows.length" x-text="$store.i.t('admin.no_expiry_risk')"></p>
+    <div class="tbl-wrap" x-show="expiry.rows.length">
+      <table class="tbl stack-sm">
+        <thead><tr><th x-text="$store.i.t('inv.medicine')"></th><th x-text="$store.i.t('orders.seller')"></th><th x-text="$store.i.t('inv.batch')"></th>
+          <th class="num" x-text="$store.i.t('inv.qty')"></th><th x-text="$store.i.t('inv.expiry')"></th></tr></thead>
+        <tbody>
+          <template x-for="b in expiry.rows" x-bind:key="b.id">
+            <tr><td><b x-text="b.medicine_name + (b.strength ? ' ' + b.strength : '')"></b>
+                <span class="pill" x-show="!Number(b.listing_active)" x-text="$store.i.t('admin.listing_off')"></span></td>
+              <td x-text="b.seller_name"></td><td x-text="b.batch_no"></td><td class="num" x-text="b.qty_on_hand"></td>
+              <td><span class="nowrap" x-text="b.expiry_date"></span>
+                <span class="pill" x-bind:class="b.risk === 'expired' ? 'bad' : 'warn'" x-text="b.risk === 'expired' ? $store.i.t('shelf.expired') : $store.i.t('admin.expires_in', { n: daysLeft(b) })"></span></td></tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div class="center" style="margin-top:12px" x-show="expiry.more"><button type="button" class="btn ghost" x-on:click="expiry.next()" x-text="$store.i.t('admin.more')"></button></div>
+  </section>
+</section>
+</template>
 
 {{-- who can buy from whom --}}
+<template x-if="$store.app.canTab('trade')">
 <section x-show="tab === 'trade'" class="stack" x-data="adminTrade()">
   <div class="head"><div>
     <h2 x-text="$store.i.t('admin.trade_title')"></h2>
@@ -140,8 +257,10 @@
     </table>
   </div>
 </section>
+</template>
 
 {{-- medicine catalogue --}}
+<template x-if="$store.app.canTab('medicines')">
 <section x-show="tab === 'medicines'" class="stack" x-data="adminMeds()">
   <div class="head">
     <div><h2 x-text="$store.i.t('admin.catalogue')"></h2><p class="muted" x-text="$store.i.t('admin.catalogue_d')"></p></div>
@@ -185,8 +304,10 @@
     </form>
   </div>
 </section>
+</template>
 
 {{-- activity log --}}
+<template x-if="$store.app.canTab('log')">
 <section x-show="tab === 'log'" class="stack" x-data="adminLog()" x-on:ch-admin.window="load()">
   <div class="head"><div>
     <h2 x-text="$store.i.t('tab.log')"></h2>
@@ -208,3 +329,4 @@
     </div>
   </div>
 </section>
+</template>

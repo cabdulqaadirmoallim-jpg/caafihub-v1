@@ -90,3 +90,12 @@ Own screenshot review then found the cart's quantity box and line total did not 
 Not built (need backend endpoints — ChatGPT/Codex): admin all-orders view, platform credit/expiry risk view, admin team roles (DB role CHECK is owner/staff/admin only), saving a reason when suspending.
 Risks: Somali wording of new strings needs a native-speaker check; dark mode via prefers-color-scheme only lightly checked.
 Not deployed. Railway untouched. Approval needed: owner, to merge after review + CI.
+
+## 2026-12-05 ~11:40 UTC | Claude | T11 UI | feat/claude-redesign (PR #25) | pairs with ChatGPT's #26
+Owner: "Yes start" (connect the redesign to #26). UI only; no backend change in this commit.
+- Roles: CH.adminScope/adminTabs (tested). admin → Super admin (all pages); admin_reviewer → Approvals only (approve, no reject: the API forbids it); admin_support → All orders only (no amounts/business names: the API redacts). homeFor sends all three to /admin. Pages a role may not open are not mounted, so no forbidden calls are made.
+- Suspend and reject ask for a reason in the in-page dialog (1–500 chars, CH.reasonOk mirrors the API) and send `reason`; current reason shown on Businesses; activity log shows it. Rendered as text only.
+- New pages: All orders (status filter, "open over 24 h", load more via next_page_url) and Credit and expiry (credit at risk; batches expiring in 30/60/90 days). Overview gains stuck-orders, overdue and expiring counts when the server has them.
+- Works before or after #26: on the current server those pages say "needs the latest server update", the extra KPIs stay hidden, and the extra `reason` field is ignored, so suspending still works (checked in a browser).
+Tests: node --test 39/39. With #26 merged locally (not pushed): phpunit 64/64; browser E2E 106/106 (laptop + phone) incl. Super admin orders/risk/suspend-with-reason, Reviewer (one page, approve only) and Support (orders only, no amounts or business names); no JS errors, no HTTP ≥ 400.
+Merge order: #25 then #26 (either order works, but #26 alone would break Suspend/Reject in today's UI).

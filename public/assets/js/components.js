@@ -30,13 +30,19 @@ document.addEventListener('alpine:init', function () {
     ask: null, // in-page confirm dialog: { title, text, yes, danger, resolve }
     get orgLabel() {
       const o = this.org;
-      if (!o) return this.isAdmin && this.me ? this.me.user.email : '';
+      if (!o) return this.isAdmin && this.me ? tr('admin.scope_' + this.adminScope) + ' · ' + this.me.user.email : '';
       if (o.org_type === 'retailer') return tr(o.business_kind === 'clinic' ? 'land.clinic' : 'land.pharmacy');
       return tr('type.' + o.org_type);
     },
     get org() { return this.me ? this.me.org : null; },
     get caps() { return (this.me && this.me.capabilities) || { can_sell: false, can_buy: false }; },
-    get isAdmin() { return !!(this.me && this.me.user.role === 'admin'); },
+    get adminScope() { return this.me ? CH.adminScope(this.me.user.role) : null; },
+    get isAdmin() { return !!this.adminScope; },
+    // may the signed-in user open this page? (businesses: role pages; admins: per scope, see CH.adminTabs)
+    canTab(t) {
+      if (this.isAdmin) return CH.adminTabs(this.adminScope).indexOf(t) >= 0;
+      return !(t === 'buy' && !this.caps.can_buy);
+    },
     get verified() { return this.isAdmin || !!(this.org && this.org.status === 'verified'); },
     toast: function (msg, type) {
       const id = Date.now() + Math.random();
@@ -51,12 +57,20 @@ document.addEventListener('alpine:init', function () {
     opts = opts || {};
     return new Promise(function (resolve) {
       if (app().ask) app().ask.resolve(false); // only one question at a time
-      app().ask = { title: opts.title || '', text: text, yes: opts.yes || tr('common.yes'), danger: !!opts.danger, resolve: resolve };
+      app().ask = { title: opts.title || '', text: text, yes: opts.yes || tr('common.yes'), danger: !!opts.danger, resolve: resolve,
+        input: !!opts.input, label: opts.label || '', value: '', placeholder: opts.placeholder || '', error: '' };
     });
   };
   Alpine.data('confirmBox', function () {
     return {
-      answer(v) { const a = app().ask; app().ask = null; if (a) a.resolve(v); },
+      answer(v) {
+        const a = app().ask; if (!a) return;
+        if (v && a.input) {
+          if (!CH.reasonOk(a.value)) { a.error = tr('admin.reason_err'); return; }
+          v = a.value.trim();
+        }
+        app().ask = null; a.resolve(v);
+      },
     };
   });
 
@@ -180,12 +194,14 @@ document.addEventListener('alpine:init', function () {
           const h = CH.homeFor(me);
           if (h !== home) { location.replace(h); return; }
           app().me = me;
-          if (tabs.indexOf(this.tab) < 0 || (this.tab === 'buy' && !app().caps.can_buy)) this.tab = tabs[0];
+          if (tabs.indexOf(this.tab) < 0 || !app().canTab(this.tab)) {
+            this.tab = tabs.filter(function (t) { return app().canTab(t); })[0] || tabs[0];
+          }
           this.ready = true;
         } catch (e) { if (e.status !== 401) this.loadError = Alpine.store('i').err(e.message); }
       },
       go(t) {
-        if (tabs.indexOf(t) < 0 || (t === 'buy' && !app().caps.can_buy)) return; // never land on a page this role does not have
+        if (tabs.indexOf(t) < 0 || !app().canTab(t)) return; // never land on a page this role does not have
         if (this.tab === t) return;
         this.tab = t; try { history.replaceState(null, '', '#' + t); } catch (e) { /* ignore */ }
         try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
@@ -589,23 +605,39 @@ document.addEventListener('alpine:init', function () {
     const r = await Promise.all(ADMIN_STATUSES.map(function (s) { return CH.api('GET', '/admin/orgs?status=' + s); }));
     return r[0].concat(r[1], r[2]);
   }
-  async function setOrgStatus(row, st) {
-    await CH.api('POST', '/admin/orgs/' + row.id + '/status', { status: st });
+  async function setOrgStatus(row, st, reason) {
+    const body = { status: st };
+    if (st === 'suspended') body.reason = reason;
+    await CH.api('POST', '/admin/orgs/' + row.id + '/status', body);
     app().toast(tr('admin.done_' + st, { name: row.name }));
     window.dispatchEvent(new CustomEvent('ch-admin'));
+  }
+  // asks for the moderation note; resolves to the trimmed reason or false
+  function askReason(row, rejecting) {
+    return ask(tr(rejecting ? 'admin.reject_q' : 'admin.confirm_suspend', { name: row.name }), {
+      title: tr(rejecting ? 'admin.reject_t' : 'admin.suspend_t'), yes: tr(rejecting ? 'act.reject' : 'act.suspend'), danger: true,
+      input: true, label: tr('admin.reason'), placeholder: tr('admin.reason_ph'),
+    });
   }
   function setBadge(orgs) { app().badges.review = orgs.filter(function (o) { return o.status === 'pending'; }).length; }
 
   Alpine.data('adminHome', function () {
     return {
-      orgs: [], trade: [], log: [], loading: true,
+      orgs: [], trade: [], log: [], loading: true, stuck: null, credit: null, expiry: null,
       async init() { await this.load(); },
       async load() {
         try {
           const r = await Promise.all([allOrgs(), CH.api('GET', '/admin/trade-relationships'), CH.api('GET', '/admin/audit-log')]);
           this.orgs = r[0]; this.trade = r[1]; this.log = r[2].slice(0, 6); setBadge(this.orgs);
         } catch (e) { fail(e); } finally { this.loading = false; }
+        const self = this;
+        const opt = function (path) { return CH.api('GET', path).catch(function () { return null; }); }; // optional on older servers
+        const r2 = await Promise.all([opt('/admin/orders?stuck=1&per_page=100'), opt('/admin/risks/credit?per_page=100'), opt('/admin/risks/expiry?per_page=100')]);
+        self.stuck = r2[0]; self.credit = r2[1]; self.expiry = r2[2];
+        if (self.stuck) app().badges.orders = self.stuck.data.length;
       },
+      many(p) { return p ? (p.data.length + (p.next_page_url ? '+' : '')) : ''; },
+      get overdueTotal() { return this.credit ? this.credit.data.reduce(function (n, c) { return n + Number(c.overdue_cents || 0); }, 0) : 0; },
       count(st) { return this.orgs.filter(function (o) { return o.status === st; }).length; },
       countType(t) { return this.orgs.filter(function (o) { return o.status === 'verified' && o.org_type === t; }).length; },
       get pending() { return this.orgs.filter(function (o) { return o.status === 'pending'; }); },
@@ -625,9 +657,11 @@ document.addEventListener('alpine:init', function () {
         try { this.rows = await CH.api('GET', '/admin/orgs?status=pending'); app().badges.review = this.rows.length; } catch (e) { fail(e); } finally { this.loading = false; }
       },
       async approve(o) { this.busy = true; try { await setOrgStatus(o, 'verified'); await this.load(); } catch (e) { fail(e); } finally { this.busy = false; } },
+      // only a Super Admin may reject (the API lets Reviewers approve only)
+      get canReject() { return app().adminScope === 'super'; },
       async reject(o) {
-        if (!(await ask(tr('admin.reject_q', { name: o.name }), { title: tr('admin.reject_t'), yes: tr('act.reject'), danger: true }))) return;
-        this.busy = true; try { await setOrgStatus(o, 'suspended'); await this.load(); } catch (e) { fail(e); } finally { this.busy = false; }
+        const reason = await askReason(o, true); if (!reason) return;
+        this.busy = true; try { await setOrgStatus(o, 'suspended', reason); await this.load(); } catch (e) { fail(e); } finally { this.busy = false; }
       },
     };
   });
@@ -650,9 +684,10 @@ document.addEventListener('alpine:init', function () {
       label(o) { return o.org_type === 'retailer' ? tr(o.business_kind === 'clinic' ? 'land.clinic' : 'land.pharmacy') : tr('type.' + o.org_type); },
       place(o) { return [o.district, o.city].filter(Boolean).join(', '); },
       async set(o, st) {
-        if (st === 'suspended' && !(await ask(tr('admin.confirm_suspend', { name: o.name }), { yes: tr('act.suspend'), danger: true }))) return;
+        let reason = null;
+        if (st === 'suspended') { reason = await askReason(o, o.status === 'pending'); if (!reason) return; }
         this.busy = true;
-        try { await setOrgStatus(o, st); await this.load(); } catch (e) { fail(e); } finally { this.busy = false; }
+        try { await setOrgStatus(o, st, reason); await this.load(); } catch (e) { fail(e); } finally { this.busy = false; }
       },
     };
   });
@@ -707,6 +742,50 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // paginated admin lists (/admin/orders, /admin/risks/*): Laravel simple pagination { data, next_page_url }
+  function pager(path) {
+    return {
+      rows: [], page: 1, more: false, loading: true, missing: false,
+      query() { return ''; },
+      async load(reset) {
+        if (reset !== false) { this.page = 1; this.rows = []; }
+        this.loading = true;
+        try {
+          const q = this.query();
+          const r = await CH.api('GET', path + '?page=' + this.page + '&per_page=50' + (q ? '&' + q : ''));
+          this.rows = this.rows.concat(r.data); this.more = !!r.next_page_url; this.missing = false;
+        } catch (e) {
+          if (e && e.status === 404) this.missing = true; else fail(e); // 404: the server does not have this view yet
+        } finally { this.loading = false; }
+      },
+      async next() { this.page++; await this.load(false); },
+    };
+  }
+
+  Alpine.data('adminOrders', function () {
+    return Object.assign(pager('/admin/orders'), {
+      status: '', stuckOnly: false,
+      get full() { return app().adminScope === 'super'; }, // Support gets operational fields only
+      get today() { return CH.env.today(); },
+      query() { const q = []; if (this.status) q.push('status=' + this.status); if (this.stuckOnly) q.push('stuck=1'); return q.join('&'); },
+      setStatus(s) { this.status = s; this.stuckOnly = false; this.load(); },
+      setStuck() { this.stuckOnly = !this.stuckOnly; this.status = ''; this.load(); },
+      party(name, type) { return name || tr('type.' + type); }, // customer names are never sent
+      init() { this.load(); },
+    });
+  });
+
+  Alpine.data('adminRisk', function () {
+    const credit = pager('/admin/risks/credit'); const expiry = pager('/admin/risks/expiry');
+    expiry.days = 30; expiry.query = function () { return 'days=' + this.days; };
+    return {
+      credit: credit, expiry: expiry,
+      init() { this.credit.load(); this.expiry.load(); },
+      setDays(n) { this.expiry.days = n; this.expiry.load(); },
+      daysLeft(b) { return CH.shelfStatus(b.expiry_date, 0).days; },
+    };
+  });
+
   // activity log: turn audit rows into a plain sentence
   function describeAudit(a, orgs) {
     const d = a.details || {};
@@ -715,7 +794,7 @@ document.addEventListener('alpine:init', function () {
       const name = o ? o.name : '#' + a.target_id;
       const key = d.to === 'verified' ? (d.from === 'suspended' ? 'log.reinstated' : 'log.approved')
         : (d.to === 'suspended' ? (d.from === 'pending' ? 'log.rejected' : 'log.suspended') : 'log.set_pending');
-      return { what: tr(key), detail: name };
+      return { what: tr(key), detail: name + (d.reason ? ' — ' + d.reason : '') };
     }
     if (a.action === 'trade.set') {
       const p = String(a.target_id).split('>');
