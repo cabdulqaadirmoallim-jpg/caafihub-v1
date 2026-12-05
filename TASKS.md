@@ -5,10 +5,10 @@ Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent,
 | T01 | Reconcile open PRs and latest main | ChatGPT/Codex | TODO |
 | T02 | Verify Railway deployed SHA, health and CI release gate | ChatGPT/Codex | TODO |
 | T03 | Audit Supabase login, registration, linking, refresh, logout and role isolation in test environment | ChatGPT/Codex | TODO |
-| T04 | Audit actual frontend, responsive UX, accessibility and Somali/English flows | Claude | IN_PROGRESS (Claude, feat/claude-react-step1, PR #20 draft; overlaps #19, owner to choose) |
+| T04 | Audit actual frontend, responsive UX, accessibility and Somali/English flows | Claude | REVIEW (Claude, feat/claude-redesign: full redesign in Blade/Alpine; React removed per owner) |
 | T05 | Independent backend/security review and regression tests | Claude | IN_PROGRESS (Claude, docs/claude-review-pr17, 2026-12-04 01:40 UTC; reviews posted on #10, #15, #17) |
 | T06 | Verify payment provider contracts, webhook authenticity, idempotency, refunds and settlement | ChatGPT/Codex | TODO |
-| T07 | Browser end-to-end tests for customer, retailer, wholesaler, clinic and admin | Shared | TODO |
+| T07 | Browser end-to-end tests for customer, retailer, wholesaler, clinic and admin | Shared | IN_PROGRESS (Claude ran 58 local E2E checks on feat/claude-redesign; CI-run suite still TODO) |
 | T08 | Verify prescription controls, seller licensing, privacy and local regulatory requirements | Shared + owner | TODO |
 | T09 | Verify backup/restore, migrations, monitoring and rollback | ChatGPT/Codex | TODO |
 | T10 | Owner-approved release readiness review | Shared + owner | TODO |

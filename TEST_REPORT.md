@@ -8,6 +8,15 @@ GitHub Actions CI #32: https://github.com/cabdulqaadirmoallim-jpg/caafihub-v1/ac
 - Total: 93 tests passed. This is historical evidence from logs, not a new run for these documentation changes.
 ## Not established by this run
 Live Railway deployment, live Supabase auth, real payment gateways, full browser E2E, production security and regulatory compliance.
+## Run — 2026-12-04 ~16:20 UTC | feat/claude-redesign | commits 8a652ff + review fixes | local (not CI) | Claude
+- `node --test tests/js/*.test.mjs`: 37 passed / 0 failed.
+- `vendor/bin/phpunit` (PostgreSQL 16, local): 60 tests, OK.
+- Browser E2E (Playwright/Chromium, app served locally, synthetic data created through the API, local Supabase stand-in): 76 checks passed / 0 failed at 1280×860 and 390×844; no page errors, no console errors, no HTTP ≥ 400.
+- NOT RUN: live Railway, live Supabase, real payments, Safari/Firefox, older Android browsers. GitHub Actions result to be added from the PR.
+## Run — 2026-12-05 ~11:40 UTC | feat/claude-redesign + T11 UI, tested with #26 merged locally | Claude
+- node --test: 39 passed / 0 failed. phpunit (PostgreSQL 16, with #26): 64 tests OK.
+- Browser E2E (local, synthetic data, local Supabase stand-in): 108 checks passed / 0 failed at 1280×860 and 390×844, all three admin roles; no page/console errors, no HTTP ≥ 400.
+- Without #26: admin pages degrade to a "needs the latest server update" message; suspend still works.
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.

@@ -5,6 +5,4 @@
 /storage/logs/*
 /bootstrap/cache/*.php
 
-# React frontend (parallel migration)
-/frontend/node_modules/
-/frontend/dist/
+/storage/framework/views/*.php

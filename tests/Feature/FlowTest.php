@@ -233,6 +233,7 @@ class FlowTest extends TestCase
         $byBatch = array_column($inv, 'qty_on_hand', 'batch_no');
         ksort($byBatch);
         $this->assertSame(['NEAR' => 1000, 'OK' => 5], $byBatch);
+        $this->assertSame('tablet', $inv[0]['form']); // the UI draws the pack from the dosage form
         $this->apost($wh, "/listings/$lid/batches", ['batch_no' => 'OLD', 'expiry_date' => $this->days(-1), 'qty' => 1])
             ->assertStatus(400);
     }
