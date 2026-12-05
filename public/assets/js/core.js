@@ -154,6 +154,15 @@
     return data;
   }
 
+  // Reads the URL fragment Supabase adds to a password-reset link. Returns { token } only for a recovery
+  // session; an expired or used link comes back as #error=...&error_code=otp_expired, which gives { token: '' }.
+  function recoveryFromHash(hash) {
+    const q = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+    const tok = q.get('access_token') || '';
+    const ok = !q.get('error') && q.get('type') === 'recovery' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(tok);
+    return { token: ok ? tok : '' };
+  }
+
   async function login(email, password) {
     const r = await api('POST', '/auth/login', { email: email, password: password });
     Auth.setSession(r);
@@ -402,7 +411,7 @@
   return {
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
-    ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor,
+    ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor, recoveryFromHash: recoveryFromHash,
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,

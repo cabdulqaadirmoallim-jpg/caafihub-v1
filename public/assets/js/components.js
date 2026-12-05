@@ -112,6 +112,50 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // "Forgot password", step 1: ask for a reset email. The server answers the same for every address.
+  Alpine.data('forgotForm', function () {
+    return {
+      email: '', loading: false, sent: false, error: '',
+      async submit() {
+        this.error = '';
+        if (!CH.isEmail(this.email)) { this.error = tr('reg.err_email'); return; }
+        this.loading = true;
+        try {
+          await CH.api('POST', '/auth/forgot', { email: this.email.trim() });
+          this.sent = true;
+        } catch (e) { this.error = Alpine.store('i').err(e.message); } finally { this.loading = false; }
+      },
+    };
+  });
+
+  // Step 2: the email link lands here with a recovery session in the URL fragment (#access_token=...&type=recovery).
+  // The token is taken out of the address bar at once and only ever sent to our own server.
+  Alpine.data('resetForm', function () {
+    return {
+      token: '', password: '', password2: '', show: false, loading: false, done: false, bad: false, error: '',
+      init() {
+        const p = CH.recoveryFromHash(location.hash);
+        if (location.hash) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
+        if (p.token) this.token = p.token; else this.bad = true;
+      },
+      async submit() {
+        this.error = '';
+        if (this.password.length < 8) { this.error = tr('reg.err_pw'); return; }
+        if (this.password !== this.password2) { this.error = tr('reset.mismatch'); return; }
+        this.loading = true;
+        try {
+          await CH.api('POST', '/auth/reset', { access_token: this.token, password: this.password });
+          CH.Auth.clear(); // every session was signed out on the server
+          this.token = ''; this.password = ''; this.password2 = '';
+          this.done = true;
+        } catch (e) {
+          if (e.message === 'reset link is invalid or has expired') { this.bad = true; this.token = ''; }
+          else this.error = Alpine.store('i').err(e.message);
+        } finally { this.loading = false; }
+      },
+    };
+  });
+
   Alpine.data('registerWizard', function () {
     return {
       step: 1, loading: false, error: '', show: false, types: [],

@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
 Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
+Route::post('/auth/forgot', [AuthController::class, 'forgot'])->middleware('throttle:auth-forgot');
+Route::post('/auth/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-reset');
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth.jwt');
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
 Route::post('/me/location', [AuthController::class, 'setLocation'])->middleware('auth.jwt');

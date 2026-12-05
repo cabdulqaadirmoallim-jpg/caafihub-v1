@@ -406,5 +406,37 @@
     'admin.expiry_risk': 'Batch-yo dhicitaan ku dhow ama dhacay', 'admin.no_expiry_risk': 'Bakhaar dhacaya muddadan ma jiro.', 'admin.listing_off': 'Liiska waa xiran yahay',
     'admin.expires_in': 'Wuxuu dhacayaa {n} maalmood kadib',
   });
+  // ---- forgot / reset password (Dec 2026) ----
+  Object.assign(en, {
+    'login.forgot': 'Forgot password?',
+    'forgot.title': 'Reset your password', 'forgot.sub': 'Enter the email you use for CaafiHub. We will send you a link to choose a new password.',
+    'forgot.submit': 'Send reset link', 'forgot.back': 'Back to log in', 'forgot.again': 'Use another email',
+    'forgot.sent': 'If this email has a CaafiHub account, a reset link is on its way.',
+    'forgot.sent_d': 'Open the email and tap the link within 1 hour. Check your spam folder if you cannot find it.',
+    'reset.title': 'Choose a new password', 'reset.sub': 'Your new password replaces the old one and signs you out on all devices.',
+    'reset.new_pw': 'New password', 'reset.again': 'Type it again', 'reset.hint': 'At least 8 characters.',
+    'reset.submit': 'Save new password', 'reset.mismatch': 'The two passwords are not the same.',
+    'reset.done': 'Your password has been changed. Log in with your new password.',
+    'reset.bad': 'This reset link is not valid or has expired. Ask for a new one.', 'reset.new_link': 'Get a new link',
+    'err.enter a valid email': 'Enter a valid email.',
+    'err.reset link is invalid or has expired': 'This reset link is not valid or has expired. Ask for a new one.',
+    'err.new password must be different from the old one': 'Choose a password different from your old one.',
+  });
+  Object.assign(so, {
+    'login.forgot': 'Password-ka ma ilowday?',
+    'forgot.title': 'Dib u deji password-kaaga', 'forgot.sub': 'Geli email-ka aad CaafiHub ku isticmaasho. Waxaan kuu soo diri doonnaa link aad ku dooranayso password cusub.',
+    'forgot.submit': 'Soo dir link-ga', 'forgot.back': 'Ku noqo galitaanka', 'forgot.again': 'Isticmaal email kale',
+    'forgot.sent': 'Haddii email-kani leeyahay akoon CaafiHub, link-ga dib-u-dejinta waa la soo diray.',
+    'forgot.sent_d': 'Fur email-ka oo taabo link-ga 1 saac gudaheed. Haddii aadan helin, eeg galka spam-ka.',
+    'reset.title': 'Dooro password cusub', 'reset.sub': 'Password-ka cusub wuxuu beddelayaa kii hore, wuxuuna kaa saarayaa dhammaan qalabka.',
+    'reset.new_pw': 'Password cusub', 'reset.again': 'Mar kale qor', 'reset.hint': 'Ugu yaraan 8 xaraf.',
+    'reset.submit': 'Kaydi password-ka cusub', 'reset.mismatch': 'Labada password isku mid maaha.',
+    'reset.done': 'Password-kaaga waa la beddelay. Ku gal password-ka cusub.',
+    'reset.bad': 'Link-gan sax maaha ama wuu dhacay. Codso mid cusub.', 'reset.new_link': 'Hel link cusub',
+    'err.enter a valid email': 'Geli email sax ah.',
+    'err.reset link is invalid or has expired': 'Link-gan sax maaha ama wuu dhacay. Codso mid cusub.',
+    'err.new password must be different from the old one': 'Dooro password ka duwan kii hore.',
+  });
+
   return { en: en, so: so };
 });

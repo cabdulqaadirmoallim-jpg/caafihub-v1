@@ -317,3 +317,16 @@ test('reasonOk matches the API rule for suspension reasons', () => {
   assert.equal(CH.reasonOk('x'.repeat(501)), false);
   assert.equal(CH.reasonOk('a\0b'), false);
 });
+
+test('recoveryFromHash: takes the token only from a recovery link', () => {
+  const jwt = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_x';
+  assert.deepEqual(CH.recoveryFromHash('#access_token=' + jwt + '&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery'), { token: jwt });
+  assert.deepEqual(CH.recoveryFromHash('access_token=' + jwt + '&type=recovery'), { token: jwt });
+  // other link types, expired links, junk and empty input give no token
+  assert.deepEqual(CH.recoveryFromHash('#access_token=' + jwt + '&type=signup'), { token: '' });
+  assert.deepEqual(CH.recoveryFromHash('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'), { token: '' });
+  assert.deepEqual(CH.recoveryFromHash('#access_token=not-a-jwt&type=recovery'), { token: '' });
+  assert.deepEqual(CH.recoveryFromHash('#access_token=a.b.c<script>&type=recovery'), { token: '' });
+  assert.deepEqual(CH.recoveryFromHash(''), { token: '' });
+  assert.deepEqual(CH.recoveryFromHash(undefined), { token: '' });
+});

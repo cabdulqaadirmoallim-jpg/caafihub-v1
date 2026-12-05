@@ -10,7 +10,8 @@ use GuzzleHttp\Promise\PromiseInterface;
 
 /**
  * In-memory stand-in for the Supabase Auth REST API (GoTrue), served through Http::fake().
- * Implements only what the app uses: admin create/delete user, password and refresh-token grants, logout, JWKS.
+ * Implements only what the app uses: admin create/delete user, password and refresh-token grants, logout, JWKS,
+ * password recovery (recover + update user).
  * Access tokens are real ES256 JWTs signed with a test key published on the fake JWKS endpoint.
  */
 final class FakeSupabase
@@ -26,6 +27,12 @@ final class FakeSupabase
     /** @var list<string> "METHOD path" of every request */
     public array $calls = [];
     public bool $down = false;
+    /** true = the email sender refuses to send (like Supabase's default sender for non-team addresses) */
+    public bool $mailRefused = false;
+    /** @var list<array{email:string,redirect_to:string}> every reset email asked for */
+    public array $recoveries = [];
+    /** @var array<string, string> email => access token of the recovery session its last reset link opens */
+    public array $recoveryLinks = [];
     public string $kid = 'test-kid-1';
 
     private static ?array $keys = null; // [kid => [privatePem, jwk]]
@@ -37,7 +44,8 @@ final class FakeSupabase
         }
         $path = substr(parse_url($r->url(), PHP_URL_PATH), strlen('/auth/v1'));
         parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-        $this->calls[] = $r->method() . ' ' . $path . (isset($q['grant_type']) ? '?' . $q['grant_type'] : '');
+        $this->calls[] = $r->method() . ' ' . $path . (isset($q['grant_type']) ? '?' . $q['grant_type'] : '')
+            . (isset($q['scope']) ? '?scope=' . $q['scope'] : '');
         $d = $r->data();
         $apikey = $r->header('apikey')[0] ?? '';
         $bearer = substr($r->header('Authorization')[0] ?? '', 7);
@@ -86,6 +94,34 @@ final class FakeSupabase
             unset($this->refreshTokens[$d['refresh_token']]); // single use, like Supabase's rotation
             return Http::response($this->session($id));
         }
+        if ($r->method() === 'POST' && $path === '/recover') {
+            if ($this->mailRefused) {
+                return Http::response(['code' => 400, 'error_code' => 'email_address_not_authorized', 'msg' => 'Email address not authorized'], 400);
+            }
+            $email = (string) ($d['email'] ?? '');
+            $this->recoveries[] = ['email' => $email, 'redirect_to' => (string) ($q['redirect_to'] ?? '')];
+            $id = $this->idFor($email);
+            if ($id !== null) { // the link in the email: a session whose sign-in method is "recovery"
+                $this->recoveryLinks[$email] = $this->token($id, ['amr' => [['method' => 'recovery', 'timestamp' => time()]]]);
+            }
+            return Http::response([]); // same answer whether or not the account exists
+        }
+        if ($r->method() === 'PUT' && $path === '/user') {
+            $claims = (array) JWT::jsonDecode(JWT::urlsafeB64Decode(explode('.', $bearer . '..')[1] ?: 'e30'));
+            $id = $claims['sub'] ?? '';
+            if (!isset($this->users[$id]) || ($claims['exp'] ?? 0) <= time()) {
+                return Http::response(['code' => 403, 'error_code' => 'bad_jwt', 'msg' => 'invalid JWT'], 403);
+            }
+            $pw = (string) ($d['password'] ?? '');
+            if (mb_strlen($pw) < 6) {
+                return Http::response(['code' => 422, 'error_code' => 'weak_password', 'msg' => 'Password should be at least 6 characters.'], 422);
+            }
+            if ($pw === $this->users[$id]['password']) {
+                return Http::response(['code' => 422, 'error_code' => 'same_password', 'msg' => 'New password should be different from the old password.'], 422);
+            }
+            $this->users[$id]['password'] = $pw;
+            return Http::response(['id' => $id, 'email' => $this->users[$id]['email']]);
+        }
         if ($r->method() === 'POST' && $path === '/logout') {
             $claims = (array) JWT::jsonDecode(JWT::urlsafeB64Decode(explode('.', $bearer . '..')[1]));
             $this->refreshTokens = array_filter($this->refreshTokens, fn ($uid) => $uid !== ($claims['sub'] ?? null));
@@ -120,7 +156,7 @@ final class FakeSupabase
         $refresh = Str::random(40);
         $this->refreshTokens[$refresh] = $id;
         return [
-            'access_token' => $this->token($id), 'token_type' => 'bearer', 'expires_in' => 3600,
+            'access_token' => $this->token($id, ['amr' => [['method' => 'password', 'timestamp' => time()]]]), 'token_type' => 'bearer', 'expires_in' => 3600,
             'refresh_token' => $refresh, 'user' => ['id' => $id, 'email' => $this->users[$id]['email']],
         ];
     }

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'landing');
 Route::view('/login', 'auth.login');
 Route::view('/register', 'auth.register');
+Route::view('/forgot-password', 'auth.forgot');
+Route::view('/reset-password', 'auth.reset');
 
 Route::view('/customer', 'dash.customer');
 Route::view('/retailer', 'dash.retailer');

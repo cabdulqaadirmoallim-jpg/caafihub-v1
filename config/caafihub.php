@@ -17,6 +17,12 @@ return [
         'timeout'          => (int) env('SUPABASE_TIMEOUT', 10),
     ],
 
+    /*
+     | Where the password-reset email link lands (the reset page). Must also be listed in Supabase under
+     | Authentication > URL Configuration > Redirect URLs, or Supabase sends users to its Site URL instead.
+     */
+    'reset_url' => env('CAAFIHUB_RESET_URL', rtrim((string) env('APP_URL', ''), '/') . '/reset-password'),
+
     /* Batches closer to expiry than this many days are not sold (pharma safety). */
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
 
@@ -33,5 +39,8 @@ return [
         'login_per_ip'    => (int) env('CAAFIHUB_LOGIN_PER_IP', 30),
         'register_per_ip' => (int) env('CAAFIHUB_REGISTER_PER_IP', 10),
         'refresh_per_ip'  => (int) env('CAAFIHUB_REFRESH_PER_IP', 120),
+        'forgot_per_email_per_hour' => (int) env('CAAFIHUB_FORGOT_PER_EMAIL', 3),
+        'forgot_per_ip'   => (int) env('CAAFIHUB_FORGOT_PER_IP', 10),
+        'reset_per_ip'    => (int) env('CAAFIHUB_RESET_PER_IP', 20),
     ],
 ];

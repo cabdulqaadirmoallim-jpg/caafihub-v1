@@ -104,3 +104,26 @@ Independent review of a767988 found overlapping loads in paged admin lists (mixe
 ### T11: platform admin backend candidate
 
 Implemented on a standalone branch from main, independent of PR #25's frontend changes. The API contract and permissions are in ARCHITECTURE.md. Give the redesign its own integration: show only the panels the signed-in role can access, collect a reason before sending a suspension, and render moderation notes as text. No changes to production, live accounts or trade policy. Do not merge until staging and owner review.
+
+## 2026-12-05 18:30 UTC | Claude | T12 | feat/claude-forgot-password | base 396c6ab | PR: see GitHub
+Scope: "Forgot password?" on the login page, asked for directly by the owner. Auth is normally ChatGPT/Codex's area, so please review.
+- API: `POST /auth/forgot {email}` -> 202 always (same answer for unknown emails; 400 only for a malformed email; 503 if Supabase is down).
+  Calls Supabase `POST /auth/v1/recover?redirect_to=<caafihub.reset_url>`. Throttled 3/hour per email and 10/min per IP.
+- API: `POST /auth/reset {access_token, password}` -> 200. The token must be a valid Supabase JWT whose `amr` includes
+  `recovery` (or `otp`), for a user linked in `users`; ordinary sign-in tokens are refused (400 "reset link is invalid or has expired").
+  Then Supabase `PUT /auth/v1/user` and `POST /logout?scope=global` (all sessions signed out). Throttled 20/min per IP.
+- Pages: `/forgot-password`, `/reset-password` (reads `#access_token=…&type=recovery`, clears it from the address bar at once,
+  sends it only to our server). Somali and English text; the Somali needs the native-speaker check.
+- Old accounts with a local password hash and no Supabase account get no email (Supabase has no account for them); they still log in
+  with the old password, which moves them to Supabase. Creating an account at reset time would let anyone disable that old password.
+- Changed: AuthController, SupabaseAuth (recover, updatePassword, verifyRecovery; logout takes a scope), AppServiceProvider
+  (auth-forgot, auth-reset limiters), config/caafihub.php (reset_url, limits), routes, views, core.js/components.js/i18n.js,
+  app.css, tests (PasswordResetTest, FakeSupabase, core.test.mjs), phpunit.xml.
+Owner setup before it works live (no code can do these):
+1. Supabase > Authentication > URL Configuration > Redirect URLs: add `<APP_URL>/reset-password`.
+2. Supabase > Authentication > Emails > SMTP: set a custom sender. Supabase's built-in sender only emails the project's team
+   members and is rate-limited (Supabase docs, "Send emails with custom SMTP").
+3. Optional: edit the "Reset password" email template (Somali + English).
+Risks: amr value for a recovery-link session is taken from Supabase's JWT claims reference, not yet seen on the live project;
+if live reset says "link invalid", check the token's amr first.
+Next: owner does setup 1–2, then one live test with a real inbox. Approval needed: merge and deploy.
