@@ -73,7 +73,7 @@ class ListingController extends Controller
     {
         $org = $request->attributes->get('org');
         $rows = DB::select(
-            'SELECT l.id AS listing_id, m.name, m.strength, l.unit_price_cents, l.min_order_qty, '
+            'SELECT l.id AS listing_id, m.name, m.strength, m.form, l.unit_price_cents, l.min_order_qty, '
             . 'b.id AS batch_id, b.batch_no, b.expiry_date, b.qty_on_hand '
             . 'FROM listings l JOIN medicines m ON m.id=l.medicine_id '
             . 'LEFT JOIN batches b ON b.listing_id=l.id '

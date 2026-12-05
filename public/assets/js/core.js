@@ -170,9 +170,22 @@
   }
 
   // Which dashboard a logged-in user belongs on.
+  // platform admin roles (no organization). 'admin' is the Super Admin; the server enforces every scope.
+  const ADMIN_ROLES = { admin: 'super', admin_reviewer: 'reviewer', admin_support: 'support' };
+  function adminScope(role) { return ADMIN_ROLES[role] || null; }
+  // admin pages each scope can open, in menu order (first = landing page); mirrors the API's route scopes
+  const ADMIN_TABS = {
+    super: ['overview', 'review', 'orgs', 'orders', 'risk', 'trade', 'medicines', 'log'],
+    reviewer: ['review'],
+    support: ['orders'],
+  };
+  function adminTabs(scope) { return (ADMIN_TABS[scope] || []).slice(); }
+  // a moderation note: 1..500 characters after trimming, no NUL (same rule as the API)
+  function reasonOk(v) { const t = String(v == null ? '' : v).trim(); return t.length >= 1 && t.length <= 500 && t.indexOf('\0') < 0; }
+
   function homeFor(me) {
     if (!me || !me.user) return '/login';
-    if (me.user.role === 'admin') return '/admin';
+    if (adminScope(me.user.role)) return '/admin';
     const org = me.org;
     if (!org) return '/login';
     if (org.org_type === 'customer') return '/customer';
@@ -334,6 +347,29 @@
     return null;
   }
 
+  // ---------- redesign helpers (pure; tested) ----------
+  // medicines.form is free text typed by an admin; map it to one of the pack drawings (#pk-*)
+  const PACKS = [
+    ['capsule', /caps|kaabsuul/i], ['syrup', /syrup|suspension|solution|liquid|drops?|sharoobo/i],
+    ['sachet', /sachet|powder|granule|bac/i], ['inhaler', /inhal|spray|buufin/i],
+    ['injection', /inject|vial|ampoule|ampule|irbad/i], ['tablet', /tab|kiniin|lozenge/i],
+  ];
+  function packKind(form) {
+    const f = String(form || '');
+    for (let i = 0; i < PACKS.length; i++) if (PACKS[i][1].test(f)) return PACKS[i][0];
+    return 'box';
+  }
+  // a stable colour per medicine (same medicine = same pack colour everywhere)
+  function packStyle(id) {
+    const h = (Math.abs(Number(id) || 0) * 137) % 360;
+    return '--pc:hsl(' + h + ' 68% 46%);--pl:hsl(' + h + ' 80% 88%)';
+  }
+  // whole months from today's month to the expiry month (0 = expires this month, negative = past)
+  function monthsLeft(expiryISO, todayISO) {
+    const e = String(expiryISO).split('-'); const t = String(todayISO).split('-');
+    return (+e[0] - +t[0]) * 12 + (+e[1] - +t[1]);
+  }
+
   function groupInventory(rows) { // /my/inventory is one row per (listing, batch)
     const by = {};
     const out = [];
@@ -341,7 +377,7 @@
       let g = by[r.listing_id];
       if (!g) {
         g = by[r.listing_id] = {
-          listing_id: r.listing_id, name: r.name, strength: r.strength,
+          listing_id: r.listing_id, name: r.name, strength: r.strength, form: r.form,
           unit_price_cents: r.unit_price_cents, min_order_qty: r.min_order_qty, batches: [],
         };
         out.push(g);
@@ -370,5 +406,7 @@
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,
+    packKind: packKind, packStyle: packStyle, monthsLeft: monthsLeft,
+    adminScope: adminScope, adminTabs: adminTabs, reasonOk: reasonOk,
   };
 });

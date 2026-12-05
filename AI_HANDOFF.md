@@ -78,3 +78,25 @@ Approval needed: owner, to merge #20, then #21.
 - Independent review found and I fixed (with regression tests): ghost cart after a failed seller switch (could POST `items: []`), and quantity box showing a value different from the order.
 - Open: React page has no `ch-currency` meta until Laravel serves /app (step 8) — shows USD meanwhile. Same `sync()` omission exists in Blade `shop.add()` (server rejects empty order; harmless) — not changed.
 - Not deployed. Nothing touched on Railway.
+
+## 2026-12-04 ~16:20 UTC | Claude | T04 | feat/claude-redesign | base main a44cffd | head: see PR | PR: see GitHub (draft)
+Owner instruction (chat): redesign every screen, Somali first / English second; customer like Amazon, pharmacy & clinic like Shopify + Alibaba sourcing, wholesaler/distributor like a pharma B2B desk; super admin; "remove all previous frontend, UI/UX design and react"; show a demo before pushing. Owner reviewed the HTML demo and said "Build it".
+Decision: rebuilt in the existing Blade + Alpine stack (per CLAUDE.md: no framework migration without approval; the owner asked to remove React). Same URLs, same API calls and request bodies, same business rules. `frontend/` (React, PRs #20–#22) and the `react` CI job are removed.
+Files: public/assets/css/app.css (rewritten), components.js (+bizHome, admin components, bulk confirm, in-page confirm dialog, supplier comparison), core.js (+packKind/packStyle/monthsLeft), i18n.js (+~150 keys so/en), all views under resources/views, Onest font self-hosted in public/assets/vendor/fonts (OFL), ListingController::inventory now also returns m.form.
+Tests: `node --test tests/js/*.test.mjs` 37/37; `vendor/bin/phpunit` 60/60 on local PostgreSQL 16.
+Browser E2E (local only, synthetic data seeded through the API, local Supabase stand-in signing real ES256 JWTs): 76/76 checks across customer, pharmacy, clinic, wholesaler, admin and a pending business, at 1280×860 and 390×844; zero JS errors, zero HTTP ≥ 400. Script not committed (lives outside the repo); can be added for T07 on request.
+Independent review (separate reviewer) found: toasts never rendered (pre-existing on main too: the toast region had no Alpine root), delivery area unreachable on phones, unlabelled Orders button, a CSS class clash, a blank tab via #buy for non-buyers, Escape closing two dialogs, register without a <form>. All fixed, with E2E checks added for each.
+Own screenshot review then found the cart's quantity box and line total did not update after +/- (cart mutates line objects in place; sync() now hands Alpine fresh copies). Same code is on main, so the live cart has this bug today.
+Not built (need backend endpoints — ChatGPT/Codex): admin all-orders view, platform credit/expiry risk view, admin team roles (DB role CHECK is owner/staff/admin only), saving a reason when suspending.
+Risks: Somali wording of new strings needs a native-speaker check; dark mode via prefers-color-scheme only lightly checked.
+Not deployed. Railway untouched. Approval needed: owner, to merge after review + CI.
+
+## 2026-12-05 ~11:40 UTC | Claude | T11 UI | feat/claude-redesign (PR #25) | pairs with ChatGPT's #26
+Owner: "Yes start" (connect the redesign to #26). UI only; no backend change in this commit.
+- Roles: CH.adminScope/adminTabs (tested). admin → Super admin (all pages); admin_reviewer → Approvals only (approve, no reject: the API forbids it); admin_support → All orders only (no amounts/business names: the API redacts). homeFor sends all three to /admin. Pages a role may not open are not mounted, so no forbidden calls are made.
+- Suspend and reject ask for a reason in the in-page dialog (1–500 chars, CH.reasonOk mirrors the API) and send `reason`; current reason shown on Businesses; activity log shows it. Rendered as text only.
+- New pages: All orders (status filter, "open over 24 h", load more via next_page_url) and Credit and expiry (credit at risk; batches expiring in 30/60/90 days). Overview gains stuck-orders, overdue and expiring counts when the server has them.
+- Works before or after #26: on the current server those pages say "needs the latest server update", the extra KPIs stay hidden, and the extra `reason` field is ignored, so suspending still works (checked in a browser).
+Tests: node --test 39/39. With #26 merged locally (not pushed): phpunit 64/64; browser E2E 108/108 (laptop + phone) incl. Super admin orders/risk/suspend-with-reason, Reviewer (one page, approve only) and Support (orders only, no amounts or business names); no JS errors, no HTTP ≥ 400.
+Merge order: #25 then #26 (either order works, but #26 alone would break Suspend/Reject in today's UI).
+Independent review of a767988 found overlapping loads in paged admin lists (mixed/duplicate rows) and a skipped page after a failed "Show more"; fixed in the next commit with a rapid-click browser check.

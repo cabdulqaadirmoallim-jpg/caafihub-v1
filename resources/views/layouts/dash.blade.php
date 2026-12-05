@@ -2,53 +2,55 @@
 @section('role', $role)
 @section('title', 'CaafiHub')
 
-{{-- expects: $role, $home, $chip (i18n key suffix), $tabs = [['id','icon','if'?], ...] and a @section('panels') --}}
+{{-- Business and admin workspace: sidebar + main.
+     expects: $role, $home, $chip (i18n key suffix), $tabs = [['id','icon','if'?], ...], optional $dark, and @section('panels') --}}
 @section('body')
-<div class="shell"
-     x-data="dash('{{ $home }}', '{{ implode(',', array_column($tabs, 'id')) }}')"
-     x-on:ch-goto.window="go($event.detail)">
+<div x-data="dash('{{ $home }}', '{{ implode(',', array_column($tabs, 'id')) }}')" x-on:ch-goto.window="go($event.detail)">
+  <p class="alert err" style="margin:16px" x-show="loadError" x-cloak x-text="loadError"></p>
+  <p class="center muted" style="padding:48px" x-show="!ready && !loadError" x-text="$store.i.t('common.loading')"></p>
 
-  <header class="topbar">
-    <a class="brand" href="{{ $home }}"><span class="logo"><svg class="ico"><use href="#i-clinic"/></svg></span> CaafiHub</a>
-    @if ($chip === 'seller'){{-- suppliers: show the real type (wholesaler / distributor / manufacturer) --}}
-      <span class="chip role-chip" x-text="$store.app.org ? $store.i.t('type.' + $store.app.org.org_type) : $store.i.t('chip.seller')"></span>
-    @else
-      <span class="chip role-chip" x-text="$store.i.t('chip.{{ $chip }}')"></span>
-    @endif
-    <div class="spacer"></div>
-    <span class="org-name" x-show="$store.app.org" x-text="$store.app.org ? $store.app.org.name : ''"></span>
-    @include('partials.lang')
-    <button type="button" class="btn ghost sm" x-on:click="logout()">
-      <svg class="ico"><use href="#i-logout"/></svg><span class="hide-sm" x-text="$store.i.t('common.logout')"></span>
-    </button>
-  </header>
-
-  <p class="alert err pad" x-show="loadError" x-cloak x-text="loadError"></p>
-  <p class="center muted pad" x-show="!ready && !loadError" x-text="$store.i.t('common.loading')"></p>
-
-  {{-- businesses without a location: buyers search by area, so ask once --}}
-  <template x-if="ready && $store.app.org && $store.app.org.org_type !== 'customer' && !$store.app.org.district">
-    <div class="pad">@include('partials.location')</div>
-  </template>
-
-  {{-- business not verified yet (or suspended): nothing to do until an admin acts --}}
-  <template x-if="ready && !$store.app.verified">
-    <div>@include('partials.pending')</div>
-  </template>
-
-  <template x-if="ready && $store.app.verified">
-    <div>
-      <nav class="tabs" aria-label="Sections">
-        @foreach ($tabs as $tb)
-          <button type="button" class="tab" x-bind:class="{ active: tab === '{{ $tb['id'] }}' }"
-                  x-show="{{ $tb['if'] ?? 'true' }}" x-on:click="go('{{ $tb['id'] }}')">
-            <svg class="ico"><use href="#i-{{ $tb['icon'] }}"/></svg>
-            <span x-text="$store.i.t('tab.{{ $tb['id'] }}')"></span>
+  <template x-if="ready">
+    <div class="shell">
+      <nav class="side {{ $dark ?? '' }}" x-bind:aria-label="$store.i.t('nav.sections')">
+        <a class="logo" href="{{ $home }}"><i><svg class="ico"><use href="#i-clinic"/></svg></i><span class="name">CaafiHub</span></a>
+        <div class="org">
+          <b x-text="$store.app.org ? $store.app.org.name : $store.i.t('chip.{{ $chip }}')"></b>
+          <span x-text="$store.app.orgLabel"></span>
+        </div>
+        <template x-if="$store.app.verified">
+          <div style="display:contents">
+            @foreach ($tabs as $tb)
+              <button type="button" class="nav" x-bind:class="{ on: tab === '{{ $tb['id'] }}' }" x-bind:aria-current="tab === '{{ $tb['id'] }}' ? 'page' : null"
+                      x-show="{{ $tb['if'] ?? 'true' }}" x-on:click="go('{{ $tb['id'] }}')">
+                <svg class="ico"><use href="#i-{{ $tb['icon'] }}"/></svg>
+                <span x-text="$store.i.t('tab.{{ $tb['id'] }}')"></span>
+                <em x-show="$store.app.badges['{{ $tb['id'] }}'] > 0" x-text="$store.app.badges['{{ $tb['id'] }}']"></em>
+              </button>
+            @endforeach
+          </div>
+        </template>
+        <div class="foot">
+          <button type="button" class="nav" x-on:click="$store.i.toggle()" x-bind:aria-label="$store.i.t('common.language')">
+            <svg class="ico"><use href="#i-globe"/></svg><span x-text="$store.i.lang === 'so' ? 'English' : 'Soomaali'"></span>
           </button>
-        @endforeach
+          <button type="button" class="nav" x-on:click="logout()" x-bind:aria-label="$store.i.t('common.logout')">
+            <svg class="ico"><use href="#i-logout"/></svg><span class="lbl" x-text="$store.i.t('common.logout')"></span>
+          </button>
+        </div>
       </nav>
-      <main class="content">
-        @yield('panels')
+
+      <main class="main" id="main">
+        {{-- businesses without a location: buyers search by area, so ask once --}}
+        <template x-if="$store.app.org && $store.app.org.org_type !== 'customer' && !$store.app.org.district">
+          <div>@include('partials.location')</div>
+        </template>
+        {{-- business not verified yet (or suspended): nothing to do until an admin acts --}}
+        <template x-if="!$store.app.verified">
+          <div>@include('partials.pending')</div>
+        </template>
+        <template x-if="$store.app.verified">
+          <div class="stack loose">@yield('panels')</div>
+        </template>
       </main>
     </div>
   </template>
