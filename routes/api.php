@@ -4,11 +4,13 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CreditController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\MfaController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PrescriptionController;
 use Illuminate\Support\Facades\Route;
 
 // Same URLs as the Flask API (no /api prefix — see bootstrap/app.php).
@@ -55,6 +57,13 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::post('/orders/{oid}/paid', [OrderController::class, 'markPaid'])->whereNumber('oid');
     Route::post('/orders/{oid}/driver', [OrderController::class, 'driver'])->whereNumber('oid');
 
+    Route::get('/orders/{oid}/finance', [FinanceController::class, 'partySummary'])->whereNumber('oid');
+
+    Route::post('/prescriptions', [PrescriptionController::class, 'submit'])->middleware('throttle:10,1');
+    Route::get('/prescriptions', [PrescriptionController::class, 'index']);
+    Route::get('/prescriptions/{rid}/document', [PrescriptionController::class, 'document'])->whereNumber('rid')->middleware('throttle:30,1');
+    Route::post('/prescriptions/{rid}/review', [PrescriptionController::class, 'review'])->whereNumber('rid');
+
     // business credit (pay later)
     Route::get('/credit', [CreditController::class, 'index']);
     Route::post('/credit', [CreditController::class, 'upsert']);
@@ -67,6 +76,12 @@ Route::middleware('auth.jwt:admin-review')->prefix('admin')->group(function () {
 });
 Route::get('/admin/orders', [AdminOperationsController::class, 'orders'])->middleware('auth.jwt:admin-orders');
 Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
+    Route::post('/finance/orders/{oid}/payment', [FinanceController::class, 'payment'])->whereNumber('oid');
+    Route::post('/finance/orders/{oid}/refund', [FinanceController::class, 'refund'])->whereNumber('oid');
+    Route::post('/finance/orders/{oid}/settlement', [FinanceController::class, 'settlement'])->whereNumber('oid');
+    Route::get('/finance/orders/{oid}/reconciliation', [FinanceController::class, 'reconciliation'])->whereNumber('oid');
+    Route::post('/pharmacists/{uid}/authorize', [PrescriptionController::class, 'authorizePharmacist'])->whereNumber('uid');
+    Route::delete('/pharmacists/{uid}/authorize', [PrescriptionController::class, 'revokePharmacist'])->whereNumber('uid');
     Route::get('/risks/credit', [AdminOperationsController::class, 'creditRisk']);
     Route::get('/risks/expiry', [AdminOperationsController::class, 'expiryRisk']);
     Route::get('/trade-relationships', [AdminController::class, 'trade']);
