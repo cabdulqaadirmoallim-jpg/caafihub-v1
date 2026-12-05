@@ -22,10 +22,10 @@ class AdminOperationsTest extends TestCase
         return ['Authorization' => 'Bearer ' . $this->supabase->token($id)];
     }
 
-    private function org(string $type, string $status = 'verified'): int
+    private function org(string $type, string $status = 'verified', ?string $kind = null): int
     {
         return DB::table('organizations')->insertGetId([
-            'name' => "Synthetic $type", 'org_type' => $type, 'status' => $status,
+            'name' => "Synthetic $type", 'org_type' => $type, 'status' => $status, 'business_kind' => $kind,
         ]);
     }
 
@@ -39,6 +39,21 @@ class AdminOperationsTest extends TestCase
         ]);
     }
 
+    public function test_console_provisions_scoped_platform_accounts(): void
+    {
+        foreach (['reviewer', 'support'] as $role) {
+            $email = "$role@example.test";
+            $this->artisan('caafihub:create-admin', ['email' => $email, '--role' => $role])
+                ->expectsQuestion('Password (min 8)', 'test-passphrase-42')
+                ->expectsQuestion('Repeat password', 'test-passphrase-42')
+                ->assertSuccessful();
+            $this->assertDatabaseHas('users', ['email' => $email, 'role' => "admin_$role", 'org_id' => null]);
+            $session = $this->postJson('/auth/login', ['email' => $email, 'password' => 'test-passphrase-42'])->assertOk();
+            $this->getJson('/me', ['Authorization' => 'Bearer ' . $session->json('token')])
+                ->assertOk()->assertJsonPath('user.role', "admin_$role")->assertJsonPath('org', null);
+        }
+    }
+
     public function test_platform_orders_are_paginated_filtered_and_private(): void
     {
         $this->freezeTime();
@@ -46,7 +61,7 @@ class AdminOperationsTest extends TestCase
         $seller = $this->org('retailer');
         $stuck = $this->order($buyer, $seller, ['created_at' => now('UTC')->subHours(25)]);
         $delivered = $this->order($buyer, $seller, ['status' => 'delivered', 'created_at' => now('UTC')->subDays(2)]);
-        $this->order($this->org('clinic'), $seller);
+        $this->order($this->org('retailer', kind: 'clinic'), $seller);
         $super = $this->actor('admin');
         $support = $this->actor('admin_support');
         $reviewer = $this->actor('admin_reviewer');
