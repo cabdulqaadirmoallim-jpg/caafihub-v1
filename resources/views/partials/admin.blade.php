@@ -14,7 +14,7 @@
     <button type="button" class="kpi" x-on:click="go('orgs')"><b x-text="count('suspended')"></b><span x-text="$store.i.t('admin.k_suspended')"></span></button>
     <button type="button" class="kpi" x-on:click="go('trade')"><b x-text="enabledTrades"></b><span x-text="$store.i.t('admin.k_trades')"></span></button>
     <button type="button" class="kpi" x-show="stuck" x-cloak x-bind:class="{ alertk: stuck && stuck.data.length }" x-on:click="go('orders')"><b x-text="many(stuck)"></b><span x-text="$store.i.t('admin.k_stuck')"></span></button>
-    <button type="button" class="kpi" x-show="credit" x-cloak x-bind:class="{ alertk: overdueTotal > 0 }" x-on:click="go('risk')"><b class="price" x-text="$store.i.money(overdueTotal)"></b><span x-text="$store.i.t('admin.k_overdue')"></span></button>
+    <button type="button" class="kpi" x-show="credit" x-cloak x-bind:class="{ alertk: overdueTotal > 0 }" x-on:click="go('risk')"><b class="price" x-text="$store.i.money(overdueTotal) + (overdueMore ? '+' : '')"></b><span x-text="$store.i.t('admin.k_overdue')"></span></button>
     <button type="button" class="kpi" x-show="expiry" x-cloak x-on:click="go('risk')"><b x-text="many(expiry)"></b><span x-text="$store.i.t('admin.k_expiry')"></span></button>
   </div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px">
@@ -198,7 +198,7 @@
         </tbody>
       </table>
     </div>
-    <div class="center" style="margin-top:12px" x-show="credit.more"><button type="button" class="btn ghost" x-on:click="credit.next()" x-text="$store.i.t('admin.more')"></button></div>
+    <div class="center" style="margin-top:12px" x-show="credit.more"><button type="button" class="btn ghost" x-bind:disabled="credit.loading" x-on:click="credit.next()" x-text="$store.i.t('admin.more')"></button></div>
   </section>
   <section class="panel" x-show="!expiry.missing">
     <div class="row wrap between" style="margin-bottom:8px">
@@ -223,7 +223,7 @@
         </tbody>
       </table>
     </div>
-    <div class="center" style="margin-top:12px" x-show="expiry.more"><button type="button" class="btn ghost" x-on:click="expiry.next()" x-text="$store.i.t('admin.more')"></button></div>
+    <div class="center" style="margin-top:12px" x-show="expiry.more"><button type="button" class="btn ghost" x-bind:disabled="expiry.loading" x-on:click="expiry.next()" x-text="$store.i.t('admin.more')"></button></div>
   </section>
 </section>
 </template>

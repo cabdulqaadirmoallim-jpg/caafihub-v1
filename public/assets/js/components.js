@@ -637,6 +637,7 @@ document.addEventListener('alpine:init', function () {
         if (self.stuck) app().badges.orders = self.stuck.data.length;
       },
       many(p) { return p ? (p.data.length + (p.next_page_url ? '+' : '')) : ''; },
+      get overdueMore() { return !!(this.credit && this.credit.next_page_url); },
       get overdueTotal() { return this.credit ? this.credit.data.reduce(function (n, c) { return n + Number(c.overdue_cents || 0); }, 0) : 0; },
       count(st) { return this.orgs.filter(function (o) { return o.status === st; }).length; },
       countType(t) { return this.orgs.filter(function (o) { return o.status === 'verified' && o.org_type === t; }).length; },
@@ -745,20 +746,26 @@ document.addEventListener('alpine:init', function () {
   // paginated admin lists (/admin/orders, /admin/risks/*): Laravel simple pagination { data, next_page_url }
   function pager(path) {
     return {
-      rows: [], page: 1, more: false, loading: true, missing: false,
+      rows: [], page: 1, more: false, loading: true, missing: false, seq: 0,
       query() { return ''; },
+      // reset=true: first page for the current filters; false: the next page. Only the newest request may write.
       async load(reset) {
-        if (reset !== false) { this.page = 1; this.rows = []; }
+        const append = reset === false;
+        const page = append ? this.page + 1 : 1;
+        const my = ++this.seq;
         this.loading = true;
         try {
           const q = this.query();
-          const r = await CH.api('GET', path + '?page=' + this.page + '&per_page=50' + (q ? '&' + q : ''));
-          this.rows = this.rows.concat(r.data); this.more = !!r.next_page_url; this.missing = false;
+          const r = await CH.api('GET', path + '?page=' + page + '&per_page=50' + (q ? '&' + q : ''));
+          if (my !== this.seq) return; // a newer filter or page was asked for meanwhile
+          this.rows = append ? this.rows.concat(r.data) : r.data;
+          this.page = page; this.more = !!r.next_page_url; this.missing = false;
         } catch (e) {
+          if (my !== this.seq) return;
           if (e && e.status === 404) this.missing = true; else fail(e); // 404: the server does not have this view yet
-        } finally { this.loading = false; }
+        } finally { if (my === this.seq) this.loading = false; }
       },
-      async next() { this.page++; await this.load(false); },
+      async next() { if (!this.loading) await this.load(false); },
     };
   }
 
