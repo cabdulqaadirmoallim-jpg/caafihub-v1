@@ -55,6 +55,13 @@ class AuthJwt
             throw new ApiError('Organization is not verified yet', 403);
         }
 
+        // When enabled, all trading and admin routes require a signed AAL2 session.
+        // /me, logout and MFA setup remain reachable at AAL1.
+        $protected = in_array('verified', $flags, true) || (bool) array_intersect($flags, array_keys($adminScopes));
+        if ($protected && config('caafihub.mfa.required') && SupabaseAuth::assurance(substr($h, 7)) !== 'aal2') {
+            throw new ApiError('Second factor verification is required', 403);
+        }
+
         return $next($request);
     }
 }
