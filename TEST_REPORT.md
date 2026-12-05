@@ -26,6 +26,8 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 - Regression: the earlier browser suite (e2e.py) 108/108 on this branch with all switches off.
 - New CI check: tests/Feature/FrontendApiContractTest.php — every API call in the page JavaScript matches a server route + method, and every API route is used by a page.
 - NOT RUN: live Supabase 2FA, real mobile-money reconciliation, staging (owner chose local testing).
+## Run — 2026-12-06 ~02:30 UTC | feat/claude-assistant (on #32) | local | Claude
+- node 45 passed; phpunit 83 OK. Chat helper browser run (e2e_bot.py): 41/41 at 1280×860 and 390×844 (customer, pharmacy, wholesaler has none), no HTTP ≥ 400, no page errors.
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.

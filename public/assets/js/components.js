@@ -874,6 +874,136 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // ---------- assistant: a chat helper for customers and pharmacies/clinics (no external AI) ----------
+  // It reads the user's message (CH.assistIntent), answers from the user's own data through the normal API,
+  // and offers buttons that use the existing screens. Nothing is stored or sent anywhere else.
+  Alpine.data('assistant', function () {
+    let seq = 0;
+    return {
+      open: false, msgs: [], input: '', busy: false,
+      get business() { return !!(app().org && app().org.org_type !== 'customer'); },
+      get chips() {
+        const c = this.business
+          ? ['incoming', 'stock', 'find', 'credit', 'order', 'contact']
+          : ['find', 'order', 'pay', 'delivery', 'contact'];
+        if (app().rx === 'customer' || app().rx === 'pharmacist') c.splice(2, 0, 'rx');
+        return c;
+      },
+      toggle() {
+        this.open = !this.open;
+        if (this.open && !this.msgs.length) this.bot(tr('bot.hello', { name: (app().me && app().me.user.name) || '' }), { chips: true });
+        if (this.open) this.$nextTick(() => { const el = this.$refs.input; if (el) el.focus(); });
+      },
+      bot(text, extra) { this.msgs.push(Object.assign({ id: ++seq, from: 'bot', text: text, items: [], actions: [] }, extra || {})); this.scroll(); },
+      scroll() { this.$nextTick(() => { const el = this.$refs.log; if (el) el.scrollTop = el.scrollHeight; }); },
+      chip(k) { this.ask(tr('bot.chip_' + k), k); },
+      send() { const t = this.input.trim(); if (!t || this.busy) return; this.input = ''; this.ask(t); },
+      async ask(text, forced) {
+        this.msgs.push({ id: ++seq, from: 'me', text: text.slice(0, 300) }); this.scroll();
+        const it = forced ? { intent: forced, term: '', orderId: null } : CH.assistIntent(text);
+        this.busy = true;
+        try { await this.answer(it); }
+        catch (e) { this.bot(Alpine.store('i').err(e && e.message)); }
+        finally { this.busy = false; }
+      },
+      async answer(it) {
+        const k = it.intent;
+        if (k === 'help') return this.bot(tr('bot.menu'), { chips: true });
+        if (k === 'find') return this.find(it.term);
+        if (k === 'order') return this.order(it.orderId);
+        if (k === 'incoming') return this.incoming();
+        if (k === 'stock') return this.stock();
+        if (k === 'credit') return this.credit();
+        if (k === 'rx') return this.rx();
+        if (k === 'pay' || k === 'delivery' || k === 'security' || k === 'contact') {
+          return this.bot(tr('bot.faq_' + k + (this.business && (k === 'pay' || k === 'delivery') ? '_biz' : '')));
+        }
+        return this.bot(tr('bot.unknown'), { chips: true });
+      },
+      async find(term) {
+        if (!term) return this.bot(tr('bot.which_med'));
+        const rows = await CH.api('GET', '/listings?q=' + encodeURIComponent(term));
+        if (!rows.length) return this.bot(tr('bot.no_med', { q: term }), { actions: [{ kind: 'search', label: tr('bot.see_all'), term: term }] });
+        const top = rows.slice().sort(function (a, b) { return a.unit_price_cents - b.unit_price_cents; }).slice(0, 3);
+        const items = top.map(function (l) {
+          return { title: l.name + (l.strength ? ' ' + l.strength : ''), sub: l.seller_name + (l.seller_district ? ' · ' + l.seller_district : ''),
+            right: Alpine.store('i').money(l.unit_price_cents), note: l.requires_prescription ? tr('store.rx') : (l.min_order_qty > 1 ? tr('bot.moq', { n: l.min_order_qty }) : '') };
+        });
+        this.bot(tr('bot.found', { n: rows.length, q: term }), { items: items, actions: [{ kind: 'search', label: tr('bot.open_shop'), term: term }] });
+      },
+      async order(id) {
+        const rows = await CH.api('GET', '/orders');
+        let row = null;
+        if (id) row = rows.filter(function (r) { return r.id === id; })[0] || null;
+        else row = rows.filter(function (r) { return r.my_role === 'buyer'; })[0] || rows[0] || null;
+        if (id && !row) return this.bot(tr('bot.no_order', { id: id }));
+        if (!row) return this.bot(tr('bot.no_orders'), { actions: [{ kind: 'goto', label: tr('bot.chip_find'), tab: this.business ? 'buy' : 'shop' }] });
+        const o = await CH.api('GET', '/orders/' + row.id);
+        const other = row.my_role === 'buyer' ? o.seller_name : o.buyer_name;
+        const acts = [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }];
+        if (o.driver_name && o.driver_phone && o.status !== 'delivered' && o.status !== 'cancelled') acts.unshift({ kind: 'tel', label: tr('bot.call_driver', { name: o.driver_name }), tel: o.driver_phone });
+        if (row.my_role === 'buyer' && (o.status === 'delivered' || o.status === 'cancelled')) acts.push({ kind: 'reorder', label: tr('orders.reorder'), id: o.id });
+        this.bot(tr('bot.order_' + (row.my_role === 'buyer' ? 'buy' : 'sell'), { id: o.id, status: tr('status.' + o.status), other: other || '', total: Alpine.store('i').money(o.total_cents) })
+          + (o.driver_name && o.status === 'shipped' ? ' ' + tr('bot.on_way', { name: o.driver_name }) : ''), { actions: acts });
+      },
+      async incoming() {
+        if (!this.business) return this.bot(tr('bot.biz_only'));
+        const rows = (await CH.api('GET', '/orders')).filter(function (r) { return r.my_role === 'seller' && r.status === 'placed'; });
+        if (!rows.length) return this.bot(tr('bot.no_incoming'));
+        this.bot(tr('bot.incoming', { n: rows.length }), {
+          items: rows.slice(0, 5).map(function (r) { return { title: '#' + r.id + ' · ' + r.buyer_name, sub: r.created_at, right: Alpine.store('i').money(r.total_cents), note: tr('pay.' + r.payment_method) }; }),
+          actions: [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }],
+        });
+      },
+      async stock() {
+        if (!this.business) return this.bot(tr('bot.biz_only'));
+        const a = CH.stockAlerts(CH.groupInventory(await CH.api('GET', '/my/inventory')), 90, 10);
+        if (!a.expiring.length && !a.low.length) return this.bot(tr('bot.stock_ok'));
+        const items = a.expiring.slice(0, 4).map(function (x) {
+          return { title: x.name + (x.strength ? ' ' + x.strength : ''), sub: tr('inv.batch') + ' ' + x.batch_no + ' · ' + x.qty, right: x.days < 0 ? tr('shelf.expired') : tr('bot.days_left', { n: x.days }), bad: true };
+        }).concat(a.low.slice(0, 4).map(function (x) {
+          return { title: x.name + (x.strength ? ' ' + x.strength : ''), sub: tr('bot.low_stock'), right: String(x.qty) };
+        }));
+        this.bot(tr('bot.stock', { e: a.expiring.length, l: a.low.length }), { items: items, actions: [{ kind: 'goto', label: tr('bot.open_stock'), tab: 'sell' }] });
+      },
+      async credit() {
+        if (!this.business) return this.bot(tr('bot.credit_customer'));
+        const c = await CH.api('GET', '/credit');
+        const owe = (c.received || []).filter(function (r) { return r.owed_cents > 0 || r.active; });
+        const sum = function (rows, f) { return rows.reduce(function (t, r) { return t + (Number(r[f]) || 0); }, 0); };
+        if (!owe.length && !(c.given || []).length) return this.bot(tr('bot.no_credit'));
+        const items = owe.slice(0, 4).map(function (r) {
+          return { title: r.other_name, sub: tr('bot.can_use', { amount: Alpine.store('i').money(r.available_cents) }), right: Alpine.store('i').money(r.owed_cents), bad: r.overdue_cents > 0, note: r.overdue_cents > 0 ? tr('credit.overdue') : '' };
+        });
+        this.bot(tr('bot.credit', { owe: Alpine.store('i').money(sum(owe, 'owed_cents')), late: Alpine.store('i').money(sum(owe, 'overdue_cents')), owed: Alpine.store('i').money(sum(c.given || [], 'owed_cents')) }),
+          { items: items, actions: [{ kind: 'goto', label: tr('bot.open_credit'), tab: 'credit' }] });
+      },
+      async rx() {
+        const mode = app().rx;
+        if (mode === 'customer') {
+          const rows = app().rxRows;
+          if (!rows.length) return this.bot(tr('bot.rx_none'));
+          return this.bot(tr('bot.rx_mine', { n: rows.length }), {
+            items: rows.slice(0, 5).map(function (r) { return { title: r.medicine_name + (r.strength ? ' ' + r.strength : ''), sub: r.seller_name, right: tr('rx.st_' + r.status), bad: r.status === 'rejected' }; }),
+            actions: [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }],
+          });
+        }
+        if (mode === 'pharmacist') {
+          const n = app().rxRows.filter(function (r) { return r.status === 'pending'; }).length;
+          return this.bot(tr('bot.rx_queue', { n: n }), { actions: [{ kind: 'goto', label: tr('tab.rx'), tab: 'rx' }] });
+        }
+        return this.bot(tr('bot.rx_off'));
+      },
+      act(a) {
+        if (a.kind === 'goto') window.dispatchEvent(new CustomEvent('ch-goto', { detail: a.tab }));
+        else if (a.kind === 'search') window.dispatchEvent(new CustomEvent('ch-search', { detail: a.term }));
+        else if (a.kind === 'reorder') window.dispatchEvent(new CustomEvent('ch-reorder', { detail: a.id }));
+        else if (a.kind === 'tel') { location.href = 'tel:' + String(a.tel).replace(/[ -]/g, ''); return; }
+        if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) this.open = false; // phones: show the screen
+      },
+    };
+  });
+
   // ---------- pharmacist: prescriptions sent to this pharmacy / clinic ----------
   Alpine.data('rxQueue', function () {
     return {

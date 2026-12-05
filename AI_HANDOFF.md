@@ -157,3 +157,16 @@ Findings in #31 for ChatGPT/Codex (not changed by me):
 Owner items (cannot be done in code): commission rate (CAAFIHUB_COMMISSION_BPS); legal check of holding customer money; pharmacy/clinic
 licensing and health-data privacy rules in Somalia; 2FA recovery policy; live 2FA test with a real phone after deploy.
 Approval needed: review + merge into #31, then #31 into main, then deploy.
+
+## 2026-12-06 02:30 UTC | Claude | T14 | feat/claude-assistant | base b016f1f (#32) | PR: into feat/claude-v1-ui-finance-rx-mfa
+Owner request (06 Dec, chat): build a customer/retailer chatbot and connect it. Working unattended; decision taken: no external AI
+(no cost, no customer data sent to a third party); an AI model can be added later only with the owner's approval.
+- What it is: a "Caawimaad / Help" button (customers, pharmacies, clinics; not wholesalers/admins). It understands common Somali and
+  English questions (CH.assistIntent in core.js, tested) and answers from the user's own data through existing endpoints only:
+  GET /listings (find medicine, lowest prices), /orders and /orders/{id} (status, driver, reorder), /my/inventory (expiring/low stock),
+  /credit (pay later), prescriptions (when on). FAQ answers for payment, delivery, 2FA/password, contact. Buttons hand off to the
+  existing screens (shop search, orders, stock, pay later, call driver, reorder). No new API, nothing stored, no logs of messages.
+- Placement: under drawers/dialogs (z-index 35 < .scrim 40); full screen on phones; page bottom padding so it never covers content.
+- Open owner questions: support contact (phone/email) for "talk to someone"; whether to add an AI model (which provider, budget,
+  privacy wording) later.
+Tests: node 45 (intent + stock alerts), phpunit 83 (contract test covers the helper's API calls), browser 41/41 laptop + phone.
