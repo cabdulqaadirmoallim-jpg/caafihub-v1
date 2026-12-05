@@ -48,6 +48,10 @@ const DYNAMIC = {
   'cart.issue_': ['moq', 'stock', 'rx'], 'admin.': ['pending', 'verified', 'suspended'], 'err.': [],
   'pending.': ['pending', 'pending_d', 'suspended', 'suspended_d'],
   'form.': ['tablet', 'capsule', 'syrup', 'sachet', 'inhaler', 'injection'], 'admin.done_': ['verified', 'suspended'], 'admin.scope_': ['super', 'reviewer', 'support'],
+  'fin.st_': ['unrecorded', 'recorded', 'settled', 'refunded'], 'fin.party_': ['recorded', 'settled', 'refunded'],
+  'fin.do_': ['payment', 'settlement', 'refund'], 'fin.confirm_': ['payment', 'settlement', 'refund'],
+  'fin.k_': ['payment', 'commission', 'settlement', 'refund'],
+  'rx.st_': ['pending', 'approved', 'rejected'],
 };
 
 test('every i18n key used by views/components exists (static + dynamic)', () => {

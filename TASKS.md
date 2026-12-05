@@ -14,4 +14,5 @@ Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent,
 | T10 | Owner-approved release readiness review | Shared + owner | TODO |
 | T11 | Admin order and risk views, scoped roles, suspension reasons | ChatGPT/Codex (backend) | REVIEW (Smart, feat/t11-admin-backend, 2026-12-05 UTC; backend only) |
 | T12 | Forgot / reset password (Supabase recovery email) | Claude (asked directly by owner; auth review by ChatGPT/Codex) | REVIEW (Claude, feat/claude-forgot-password, 2026-12-05 UTC) |
+| T13 | Screens for #31: 2FA, money held by CaafiHub, prescription review (switched off) | Claude (UI) + ChatGPT/Codex (API review) | REVIEW (Claude, feat/claude-v1-ui-finance-rx-mfa → integration/v1-finance-rx-mfa-20261205, 2026-12-06 UTC) |
 Do not infer completion from a green CI run alone. No live payments or production data mutation during tests.

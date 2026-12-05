@@ -330,3 +330,88 @@ test('recoveryFromHash: takes the token only from a recovery link', () => {
   assert.deepEqual(CH.recoveryFromHash(''), { token: '' });
   assert.deepEqual(CH.recoveryFromHash(undefined), { token: '' });
 });
+
+test('2FA: state, next step, helpers and redirect', async () => {
+  const s = (aal, factors) => ({ enabled: true, aal, factors });
+  const v = { id: 'f1', factor_type: 'totp', status: 'verified' };
+  const u = { id: 'f2', factor_type: 'totp', status: 'unverified' };
+  assert.equal(CH.mfaNext({ enabled: false }), 'off');
+  assert.equal(CH.mfaNext(null), 'off');
+  assert.equal(CH.mfaNext(s('aal2', [v])), 'ok');
+  assert.equal(CH.mfaNext(s('aal1', [v, u])), 'challenge');
+  assert.equal(CH.mfaNext(s('aal1', [u])), 'enroll'); // an unfinished setup does not count
+  assert.equal(CH.mfaNext(s('aal1', [])), 'enroll');
+  assert.deepEqual(CH.verifiedFactors(s('aal1', [u, v])), [v]);
+  assert.equal(CH.normCode(' 12 34-56 7'), '123456');
+  assert.equal(CH.normCode(undefined), '');
+  assert.equal(CH.groupSecret('JBSWY3DPEHPK3PXP'), 'JBSW Y3DP EHPK 3PXP');
+  assert.equal(CH.groupSecret('ABCDE'), 'ABCD E');
+
+  CH.env.storage = mem(); CH.Auth.setToken('t');
+  CH.env.fetch = async () => fakeRes(503, { error: 'MFA is not enabled' });
+  assert.deepEqual(await CH.mfaState(), { enabled: false, aal: 'aal1', factors: [] });
+  CH.env.fetch = async () => fakeRes(503, { error: 'Login service unavailable. Try again.' });
+  await assert.rejects(CH.mfaState()); // an outage is not "2FA off"
+  CH.env.fetch = async () => fakeRes(200, { aal: 'aal1', factors: [v] });
+  assert.deepEqual(await CH.mfaState(), { enabled: true, aal: 'aal1', factors: [v] });
+  assert.equal(await CH.afterLogin({ user: { role: 'owner' }, org: { org_type: 'customer', status: 'verified' } }), '/security');
+  CH.env.fetch = async () => fakeRes(503, { error: 'MFA is not enabled' });
+  assert.equal(await CH.afterLogin({ user: { role: 'owner' }, org: { org_type: 'customer', status: 'verified' } }), '/customer');
+  // the server says 2FA is off in /me: no extra request at all
+  let asked = false; CH.env.fetch = async () => { asked = true; return fakeRes(200, {}); };
+  assert.equal(await CH.afterLogin({ user: { role: 'owner' }, org: { org_type: 'customer', status: 'verified' }, features: { mfa: false } }), '/customer');
+  assert.equal(asked, false);
+
+  // any protected call refused for missing 2FA sends the user to the 2FA page (but not the 2FA calls themselves)
+  let to = null; CH.env.redirect = (x) => { to = x; };
+  CH.env.fetch = async () => fakeRes(403, { error: 'Second factor verification is required' });
+  await assert.rejects(CH.api('GET', '/orders'));
+  assert.equal(to, '/security');
+  to = null;
+  await assert.rejects(CH.api('POST', '/auth/mfa/factors', {}));
+  assert.equal(to, null);
+});
+
+test('money: commission and the next allowed record match the server', () => {
+  assert.equal(CH.feeFor(10000, 250), 250);       // 2.5% of 100.00
+  assert.equal(CH.feeFor(1999, 250), 49);         // 49.975 -> 49 (rounded down)
+  assert.equal(CH.feeFor(123456789, 9999), 123444443);
+  assert.equal(CH.feeFor(500, 0), 0);
+  const order = (o = {}) => Object.assign({ status: 'delivered', payment_method: 'mobile_money', total_cents: 1999 }, o);
+  assert.deepEqual(CH.moneyPlan(null, order({ payment_method: 'cod' })).eligible, false);
+  let p = CH.moneyPlan({ status: 'unrecorded', entries: [] }, order({ status: 'shipped' }));
+  assert.equal(p.reason, 'not_delivered'); assert.deepEqual(p.actions, []);
+  p = CH.moneyPlan({ status: 'unrecorded', entries: [] }, order());
+  assert.deepEqual(p.actions, [{ kind: 'payment', amount: 1999 }]);
+  p = CH.moneyPlan({ status: 'recorded', entries: [{ kind: 'payment', amount_cents: 1999, commission_bps: 250 }] }, order());
+  assert.equal(p.fee, 49);
+  assert.deepEqual(p.actions, [{ kind: 'settlement', amount: 1950 }, { kind: 'refund', amount: 1999 }]);
+  for (const st of ['settled', 'refunded']) {
+    assert.deepEqual(CH.moneyPlan({ status: st, entries: [{ kind: 'payment', amount_cents: 1999, commission_bps: 250 }] }, order()).actions, []);
+  }
+  assert.ok(CH.refOk('MP-2026.12:0042'));
+  for (const bad of ['', 'ab', '-abc', 'has space', 'x'.repeat(121), null]) assert.ok(!CH.refOk(bad), String(bad));
+});
+
+test('prescriptions: file check, upload body and protected download', async () => {
+  assert.equal(CH.rxFileProblem(null), 'rx.err_file');
+  assert.equal(CH.rxFileProblem({ type: 'image/gif', size: 10 }), 'rx.err_type');
+  assert.equal(CH.rxFileProblem({ type: 'application/pdf', size: 2 * 1024 * 1024 + 1 }), 'rx.err_size');
+  assert.equal(CH.rxFileProblem({ type: 'image/png', size: 0 }), 'rx.err_file');
+  assert.equal(CH.rxFileProblem({ type: 'image/jpeg', size: 1000 }), '');
+
+  CH.env.storage = mem(); CH.Auth.setToken('tok');
+  let seen = null;
+  CH.env.fetch = async (url, opts) => { seen = { url, opts }; return fakeRes(201, { id: 1 }); };
+  const fd = new FormData(); fd.append('qty', '1');
+  await CH.api('POST', '/prescriptions', fd);
+  assert.equal(seen.opts.body, fd);
+  assert.equal(seen.opts.headers['Content-Type'], undefined); // multipart boundary is set by the browser
+  assert.equal(seen.opts.headers.Authorization, 'Bearer tok');
+
+  CH.env.fetch = async (url, opts) => { seen = { url, opts }; return { ok: true, status: 200, blob: async () => 'BLOB' }; };
+  assert.equal(await CH.fetchFile('/prescriptions/1/document'), 'BLOB');
+  assert.equal(seen.opts.headers.Authorization, 'Bearer tok');
+  CH.env.fetch = async () => fakeRes(404, { error: 'Prescription request not found' });
+  await assert.rejects(CH.fetchFile('/prescriptions/2/document'), (e) => e.status === 404 && e.message === 'Prescription request not found');
+});

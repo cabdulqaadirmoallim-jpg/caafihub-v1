@@ -20,6 +20,10 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 ## Run — 2026-12-05 ~18:30 UTC | feat/claude-forgot-password (base 396c6ab) | local (CI on the PR) | Claude
 - phpunit (PostgreSQL 16): OK (73 tests, 1022 assertions), incl. 9 new in tests/Feature/PasswordResetTest.php. node --test: 40 passed / 0 failed (1 new).
 - Browser E2E (local, synthetic data, local Supabase stand-in extended with /recover, PUT /user, logout scope=global): 34 checks passed / 0 failed at 1280×860 and 390×844. Live Supabase email delivery: NOT RUN.
+## Run — 2026-12-06 ~00:30 UTC | feat/claude-v1-ui-finance-rx-mfa (on #31 c8a3ec3) | local (CI on the PR) | Claude
+- phpunit (PostgreSQL 16): OK (81 tests, 1137 assertions). node --test: 43 passed / 0 failed.
+- Browser E2E (local, synthetic data, local Supabase stand-in with real TOTP codes): 88 checks passed / 0 failed at 1280×860 and 390×844, all switches off and then on (2FA required, prescriptions on, commission 250 bps); no page errors, no HTTP ≥ 500.
+- NOT RUN: live Supabase 2FA, real mobile-money reconciliation, staging (owner chose local testing).
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.

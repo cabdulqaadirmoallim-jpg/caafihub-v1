@@ -59,7 +59,10 @@
               <div class="row" style="gap:6px;align-items:baseline"><span class="price" style="font-size:20px" x-text="$store.i.money(l.unit_price_cents)"></span><span class="muted tiny" x-text="$store.i.t('shop.each')"></span></div>
               <div class="tiny"><span class="verified">✓ <span x-text="$store.i.t('land.trust')"></span></span> <span x-text="l.seller_name + (place(l) ? ' · ' + place(l) : '')"></span></div>
               <div class="muted tiny" x-show="!rxLocked(l)" x-text="$store.i.t('shop.stock', { n: l.available })"></div>
-              <button type="button" class="btn" x-show="rxLocked(l)" disabled x-text="$store.i.t('store.rx_btn')"></button>
+              <button type="button" class="btn" x-show="rxLocked(l) && !rxOn" disabled x-text="$store.i.t('store.rx_btn')"></button>
+              <button type="button" class="btn pri" x-show="rxLocked(l) && rxOn" x-on:click="rxStart(l)">
+                <svg class="ico"><use href="#i-receipt"/></svg><span x-text="$store.i.t('rx.send')"></span>
+              </button>
               <button type="button" class="btn buy" x-show="!rxLocked(l)" x-on:click="add(l)">
                 <svg class="ico"><use href="#i-cart"/></svg><span x-text="$store.i.t('shop.add')"></span>
               </button>
@@ -71,6 +74,8 @@
   </section>
 
   <section x-show="tab === 'orders'" class="wrapx">
+    @include('partials.rx-mine')
     @include('partials.orders')
   </section>
+  @include('partials.rx-upload')
 @endsection

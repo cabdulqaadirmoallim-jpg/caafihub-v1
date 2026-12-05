@@ -28,6 +28,9 @@
           <button type="button" class="tbtn" x-on:click="$store.i.toggle()" x-bind:aria-label="$store.i.t('common.language')">
             <svg class="ico"><use href="#i-globe"/></svg><span class="lbl-sm" x-text="$store.i.lang === 'so' ? 'English' : 'Soomaali'"></span>
           </button>
+          <a class="tbtn" href="/security" x-show="$store.app.mfa && $store.app.mfa.enabled" x-cloak x-bind:aria-label="$store.i.t('mfa.nav')">
+            <svg class="ico"><use href="#i-lock"/></svg><span class="lbl-sm" x-text="$store.i.t('mfa.nav')"></span>
+          </a>
           <button type="button" class="tbtn" x-on:click="logout()" x-bind:aria-label="$store.i.t('common.logout')"><svg class="ico"><use href="#i-logout"/></svg></button>
           <button type="button" class="tbtn" x-on:click="cartOpen = true" x-bind:aria-label="$store.i.t('cart.title') + ' (' + count + ')'">
             <svg class="ico lg"><use href="#i-cart"/></svg><span class="count" x-text="count"></span><span class="lbl-sm" x-text="$store.i.t('cart.title')"></span>

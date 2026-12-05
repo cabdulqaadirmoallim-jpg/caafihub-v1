@@ -285,3 +285,19 @@ button.kpi:hover { border-color: var(--blue); }
   .ocard .party { flex-basis: calc(100% - 120px); }
   .track li { font-size: 12px; }
 }
+
+/* 2FA page */
+.qr { display: block; margin: 0 auto; width: 210px; height: 210px; image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 12px; }
+.secret { display: block; font-size: 17px; letter-spacing: .06em; padding: 12px 14px; background: var(--soft); border-radius: 12px; word-break: break-all; user-select: all; }
+.input.code { font-size: 22px; letter-spacing: .3em; text-align: center; }
+.steps-list { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.factor { padding: 12px 14px; border: 1px solid var(--line, #dfe5ee); border-radius: 12px; gap: 10px; }
+.link { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+/* money held by CaafiHub */
+.pill.fin-recorded { color: var(--blue); background: var(--soft); }
+.pill.fin-settled { color: var(--ok); background: rgba(17, 128, 79, .12); }
+.pill.fin-refunded { color: var(--warn); background: rgba(163, 93, 0, .12); }
+/* prescriptions */
+.pill.rx-pending { color: var(--warn); background: rgba(163, 93, 0, .12); }
+.pill.rx-approved { color: var(--ok); background: rgba(17, 128, 79, .12); }
+.pill.rx-rejected { color: var(--bad); background: rgba(195, 48, 43, .12); }
