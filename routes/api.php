@@ -7,6 +7,7 @@ use App\Http\Controllers\CreditController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\MedicineController;
+use App\Http\Controllers\MfaController;
 use App\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +22,15 @@ Route::post('/auth/reset', [AuthController::class, 'resetPassword'])->middleware
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth.jwt');
 Route::get('/me', [AuthController::class, 'me'])->middleware('auth.jwt');
 Route::post('/me/location', [AuthController::class, 'setLocation'])->middleware('auth.jwt');
+
+// MFA setup is deliberately accessible before the trading/admin AAL2 gate.
+Route::middleware(['auth.jwt', 'throttle:12,1'])->prefix('auth/mfa')->group(function () {
+    Route::get('/factors', [MfaController::class, 'index']);
+    Route::post('/factors', [MfaController::class, 'enroll']);
+    Route::post('/factors/{factor}/challenge', [MfaController::class, 'challenge'])->whereUuid('factor');
+    Route::post('/factors/{factor}/verify', [MfaController::class, 'verify'])->whereUuid('factor');
+    Route::delete('/factors/{factor}', [MfaController::class, 'remove'])->whereUuid('factor');
+});
 
 // public helper for the sign-up UI
 Route::get('/meta/org-types', [MetaController::class, 'orgTypes']);
