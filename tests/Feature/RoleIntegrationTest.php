@@ -83,7 +83,7 @@ class RoleIntegrationTest extends TestCase
         $this->getJson("/orders/$o1", $cust)->assertStatus(404);
 
         // admin controls access: suspending the clinic blocks it immediately
-        $this->postJson("/admin/orgs/$clId/status", ['status' => 'suspended'], $admin)->assertStatus(200);
+        $this->postJson("/admin/orgs/$clId/status", ['status' => 'suspended', 'reason' => 'Compliance review'], $admin)->assertStatus(200);
         $this->getJson('/my/inventory', $cl)->assertStatus(403);
 
         // non-admins cannot reach admin endpoints

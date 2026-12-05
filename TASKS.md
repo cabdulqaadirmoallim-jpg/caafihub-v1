@@ -12,4 +12,5 @@ Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent,
 | T08 | Verify prescription controls, seller licensing, privacy and local regulatory requirements | Shared + owner | TODO |
 | T09 | Verify backup/restore, migrations, monitoring and rollback | ChatGPT/Codex | TODO |
 | T10 | Owner-approved release readiness review | Shared + owner | TODO |
+| T11 | Admin order and risk views, scoped roles, suspension reasons | ChatGPT/Codex (backend) | REVIEW (Smart, feat/t11-admin-backend, 2026-12-05 UTC; backend only) |
 Do not infer completion from a green CI run alone. No live payments or production data mutation during tests.

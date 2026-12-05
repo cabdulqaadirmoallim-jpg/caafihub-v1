@@ -41,8 +41,15 @@ class AuthJwt
         $request->attributes->set('user', $user);
         $request->attributes->set('org', $org);
 
-        if (in_array('admin', $flags, true) && $user->role !== 'admin') {
-            throw new ApiError('Admin only', 403);
+        $adminScopes = [
+            'admin' => ['admin'],
+            'admin-review' => ['admin', 'admin_reviewer'],
+            'admin-orders' => ['admin', 'admin_support'],
+        ];
+        foreach ($flags as $flag) {
+            if (isset($adminScopes[$flag]) && ($user->org_id !== null || !in_array($user->role, $adminScopes[$flag], true))) {
+                throw new ApiError('Admin only', 403);
+            }
         }
         if (in_array('verified', $flags, true) && ($org === null || $org->status !== 'verified')) {
             throw new ApiError('Organization is not verified yet', 403);

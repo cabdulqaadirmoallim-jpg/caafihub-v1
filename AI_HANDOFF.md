@@ -78,3 +78,7 @@ Approval needed: owner, to merge #20, then #21.
 - Independent review found and I fixed (with regression tests): ghost cart after a failed seller switch (could POST `items: []`), and quantity box showing a value different from the order.
 - Open: React page has no `ch-currency` meta until Laravel serves /app (step 8) — shows USD meanwhile. Same `sync()` omission exists in Blade `shop.add()` (server rejects empty order; harmless) — not changed.
 - Not deployed. Nothing touched on Railway.
+
+### T11: platform admin backend candidate
+
+Implemented on a standalone branch from main, independent of PR #25's frontend changes. The API contract and permissions are in ARCHITECTURE.md. Give the redesign its own integration: show only the panels the signed-in role can access, collect a reason before sending a suspension, and render moderation notes as text. No changes to production, live accounts or trade policy. Do not merge until staging and owner review.

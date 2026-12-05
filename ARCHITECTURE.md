@@ -9,3 +9,22 @@ Somalia-first pharmaceutical B2B/B2C marketplace. Intended roles: distributor, w
 Laravel owns business logic and authorization; enforce tenant isolation on every protected endpoint. Validate identity tokens server-side. Keep provider secrets server-side; payment gateway integrations require verified callbacks, idempotency, ledger/refund/settlement design and legal review. No escrow unless explicitly approved after provider/legal verification.
 ## Unknowns
 Live deployment SHA, actual production DB configuration, live Supabase behavior, payment gateway readiness, complete role coverage, React migration status, release gates and regulatory compliance remain to be verified. Document decisions and evidence before changing architecture.
+
+### T11: scoped platform administration
+
+The server checks the local user role and requires no marketplace organization for platform privileges. Existing `admin` identities are Super Admins and retain their previous access. New restricted accounts can be provisioned through the existing `caafihub:create-admin` console command with `--role=reviewer` or `--role=support`. No public role-management endpoint is introduced.
+
+| Server operation | Super Admin | Reviewer | Support |
+|---|---|---|---|
+| Read all order summaries | Yes, includes payment metadata | No | Yes, operational fields only |
+| List and approve pending businesses | Yes | Yes, only pending non-customer organizations | No |
+| Suspend or reinstate, edit trade rules, manage medicines, or read audit log | Yes | No | No |
+| Read credit and batch-expiry risks | Yes | No | No |
+
+- `GET /admin/orders`: optional `status`, `stuck=1`, `buyer_org_id`, `seller_org_id`. Stuck is time since placement greater than 24 hours for placed, confirmed or shipped orders. Customer names, addresses and phone numbers are excluded, including for Super Admin. Support additionally receives no business names or payment fields. No global write access is added.
+- `GET /admin/risks/credit`: lines with overdue unpaid, non-cancelled credit or positive outstanding credit at or above the limit, including exposure on inactive lines. Credit amounts are in cents. The date boundary matches order credit rules.
+- `GET /admin/risks/expiry`: stocked batches already expired or expiring within the next 30 days by default, inclusive of both today and the requested future date. Use `days=1..180` to adjust the window; inactive listings are flagged rather than hidden.
+- All three views use `page` and `per_page` (1 to 100, default 50) and return a Laravel simple-pagination object with `data` and `next_page_url`.
+- `POST /admin/orgs/{id}/status` requires `reason` (1 to 500 trimmed characters) for a suspension. Current reasons appear only on the Super Admin organization endpoint. The status, reason and audit event commit together. Restoring an organization clears its current reason and keeps the audit history. Do not put personal or patient data in moderation notes.
+
+The UI must supply a reason before offering suspension and handle the Reviewer/Support roles explicitly. This backend does not change trade, payments, or data access for marketplace accounts. Roll out the forward migration with the matching UI after staging and restore checks. The migration refuses rollback while restricted accounts or active suspension records exist; the old server denies both limited role strings.

@@ -15,30 +15,66 @@ class AdminController extends Controller
     public function orgs(Request $request): JsonResponse
     {
         $status = $request->query('status', 'pending');
-        $rows = DB::select(
-            'SELECT * FROM organizations WHERE status=? ORDER BY id',
-            [is_string($status) ? $status : 'pending']
-        );
-        return response()->json($rows);
+        $admin = $request->attributes->get('user');
+        $query = DB::table('organizations as o')->select('o.*')
+            ->where('o.status', is_string($status) ? $status : 'pending')->orderBy('o.id');
+        if ($admin->role === 'admin_reviewer') {
+            if ($status !== 'pending') {
+                throw new ApiError('Reviewers can only review pending businesses', 403);
+            }
+            $query->where('o.org_type', '<>', 'customer');
+        } else {
+            $query->leftJoin('organization_suspensions as s', 's.organization_id', '=', 'o.id')
+                ->addSelect('s.reason as suspension_reason');
+        }
+        return response()->json($query->get());
     }
 
     public function setOrgStatus(Request $request, string $oid): JsonResponse
     {
-        $st = Input::body($request)['status'] ?? null;
+        $data = Input::body($request);
+        $st = $data['status'] ?? null;
         if (!is_string($st) || !in_array($st, ['verified', 'suspended', 'pending'], true)) {
             throw new ApiError('status must be verified, suspended or pending');
         }
         $admin = $request->attributes->get('user');
-        DB::transaction(function () use ($st, $oid, $admin) {
-            $before = DB::selectOne('SELECT status FROM organizations WHERE id=? FOR UPDATE', [(int) $oid]);
+        if ($admin->role === 'admin_reviewer' && $st !== 'verified') {
+            throw new ApiError('Reviewers can only review pending businesses', 403);
+        }
+
+        $reason = null;
+        if ($st === 'suspended') {
+            $raw = $data['reason'] ?? null;
+            $reason = is_string($raw) ? Input::strip($raw) : '';
+            if ($reason === '' || mb_strlen($reason) > 500 || str_contains($reason, "\0")) {
+                throw new ApiError('Suspension reason must be between 1 and 500 characters', 422);
+            }
+        }
+
+        DB::transaction(function () use ($st, $oid, $admin, $reason) {
+            $before = DB::table('organizations')->select('status', 'org_type')->where('id', (int) $oid)
+                ->lockForUpdate()->first();
             if (!$before) {
                 throw new ApiError('organization not found', 404);
             }
-            DB::update('UPDATE organizations SET status=? WHERE id=?', [$st, (int) $oid]);
-            AuditLog::record($admin, 'org.status', 'organization', (string) (int) $oid,
-                ['from' => $before->status, 'to' => $st]);
+            if ($admin->role === 'admin_reviewer' && ($before->status !== 'pending' || $before->org_type === 'customer')) {
+                throw new ApiError('Reviewers can only review pending businesses', 403);
+            }
+            DB::table('organizations')->where('id', (int) $oid)->update(['status' => $st]);
+            $details = ['from' => $before->status, 'to' => $st];
+            if ($reason !== null) {
+                DB::table('organization_suspensions')->updateOrInsert(['organization_id' => (int) $oid], ['reason' => $reason]);
+                $details['reason'] = $reason;
+            } else {
+                DB::table('organization_suspensions')->where('organization_id', (int) $oid)->delete();
+            }
+            AuditLog::record($admin, 'org.status', 'organization', (string) (int) $oid, $details);
         });
-        return response()->json(['id' => (int) $oid, 'status' => $st]);
+        $out = ['id' => (int) $oid, 'status' => $st];
+        if ($reason !== null) {
+            $out['suspension_reason'] = $reason;
+        }
+        return response()->json($out);
     }
 
     public function trade(): JsonResponse
