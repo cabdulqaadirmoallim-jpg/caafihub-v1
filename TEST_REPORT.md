@@ -23,6 +23,8 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 ## Run — 2026-12-06 ~00:30 UTC | feat/claude-v1-ui-finance-rx-mfa (on #31 c8a3ec3) | local (CI on the PR) | Claude
 - phpunit (PostgreSQL 16): OK (81 tests, 1137 assertions). node --test: 43 passed / 0 failed.
 - Browser E2E (local, synthetic data, local Supabase stand-in with real TOTP codes): 88 checks passed / 0 failed at 1280×860 and 390×844, all switches off and then on (2FA required, prescriptions on, commission 250 bps); no page errors, no HTTP ≥ 500.
+- Regression: the earlier browser suite (e2e.py) 108/108 on this branch with all switches off.
+- New CI check: tests/Feature/FrontendApiContractTest.php — every API call in the page JavaScript matches a server route + method, and every API route is used by a page.
 - NOT RUN: live Supabase 2FA, real mobile-money reconciliation, staging (owner chose local testing).
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
