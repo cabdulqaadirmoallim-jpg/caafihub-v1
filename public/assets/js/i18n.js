@@ -92,6 +92,10 @@
     'admin.updated': 'Updated', 'admin.confirm_suspend': 'Suspend {name}?', 'admin.confirm_enable': 'Enable {s} → {b}?', 'admin.confirm_disable': 'Disable {s} → {b}?',
     'admin.err_name': 'Enter the medicine name.', 'admin.med_added': 'Medicine added',
 
+    'err.Password sign-in is required for MFA': 'Sign in with your password before setting up MFA.',
+    'err.MFA request was rejected': 'The MFA request was rejected.',
+    'err.Second factor verification is required': 'Verify your second factor to continue.',
+    'err.MFA is not enabled': 'MFA is not enabled.',
     'err.generic': 'Something went wrong.', 'err.network': 'Cannot reach the server. Check your connection.',
     'err.Login required': 'Please log in.', 'err.Invalid or expired token': 'Your session expired. Please log in again.', 'err.Admin only': 'Admins only.',
     'err.Organization is not verified yet': 'Your business is not verified yet.', 'err.Wrong email or password': 'Wrong email or password.',
@@ -227,6 +231,10 @@
     'admin.updated': 'La cusboonaysiiyay', 'admin.confirm_suspend': 'Ma hakinaysaa {name}?', 'admin.confirm_enable': 'Ma furaysaa {s} → {b}?', 'admin.confirm_disable': 'Ma xidhaysaa {s} → {b}?',
     'admin.err_name': 'Geli magaca dawada.', 'admin.med_added': 'Dawada waa lagu daray',
 
+    'err.Password sign-in is required for MFA': 'Marka hore ku gal eraygaaga sirta ah.',
+    'err.MFA request was rejected': 'Codsiga xaqiijinta laba-tallaabo waa la diiday.',
+    'err.Second factor verification is required': 'Xaqiiji tallaabada labaad si aad u sii wadato.',
+    'err.MFA is not enabled': 'Xaqiijinta laba-tallaabo lama hawlgelin.',
     'err.generic': 'Wax khalad ah ayaa dhacay.', 'err.network': 'Server-ka lama gaari karo. Hubi internet-kaaga.',
     'err.Login required': 'Fadlan gal.', 'err.Invalid or expired token': 'Fadhigaagii wuu dhacay. Fadlan mar kale gal.', 'err.Admin only': 'Maamule oo keliya.',
     'err.Organization is not verified yet': 'Ganacsigaaga weli lama xaqiijin.', 'err.Wrong email or password': 'Email ama password khalad ah.',
