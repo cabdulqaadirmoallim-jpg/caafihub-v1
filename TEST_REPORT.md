@@ -20,3 +20,7 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.
+
+### T11 admin backend regression coverage
+
+`tests/Feature/AdminOperationsTest.php` tests role boundaries, privacy exclusions, order pagination and stuck filtering, credit and expiry boundaries, and suspension reason validation, persistence and audit behavior using synthetic data and the test authentication provider. Existing suspension tests now submit reasons. Run `vendor/bin/phpunit` against isolated PostgreSQL and `node --test tests/js/*.test.mjs`; no live writes or live Supabase testing are part of this change.

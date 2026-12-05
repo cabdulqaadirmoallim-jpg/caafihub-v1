@@ -100,3 +100,7 @@ Owner: "Yes start" (connect the redesign to #26). UI only; no backend change in 
 Tests: node --test 39/39. With #26 merged locally (not pushed): phpunit 64/64; browser E2E 108/108 (laptop + phone) incl. Super admin orders/risk/suspend-with-reason, Reviewer (one page, approve only) and Support (orders only, no amounts or business names); no JS errors, no HTTP ≥ 400.
 Merge order: #25 then #26 (either order works, but #26 alone would break Suspend/Reject in today's UI).
 Independent review of a767988 found overlapping loads in paged admin lists (mixed/duplicate rows) and a skipped page after a failed "Show more"; fixed in the next commit with a rapid-click browser check.
+
+### T11: platform admin backend candidate
+
+Implemented on a standalone branch from main, independent of PR #25's frontend changes. The API contract and permissions are in ARCHITECTURE.md. Give the redesign its own integration: show only the panels the signed-in role can access, collect a reason before sending a suspension, and render moderation notes as text. No changes to production, live accounts or trade policy. Do not merge until staging and owner review.

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\ListingController;
@@ -47,10 +48,15 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::post('/credit', [CreditController::class, 'upsert']);
 });
 
-// admin
-Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
+// admin: scope is resolved from the local user record, not token metadata.
+Route::middleware('auth.jwt:admin-review')->prefix('admin')->group(function () {
     Route::get('/orgs', [AdminController::class, 'orgs']);
     Route::post('/orgs/{oid}/status', [AdminController::class, 'setOrgStatus'])->whereNumber('oid');
+});
+Route::get('/admin/orders', [AdminOperationsController::class, 'orders'])->middleware('auth.jwt:admin-orders');
+Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
+    Route::get('/risks/credit', [AdminOperationsController::class, 'creditRisk']);
+    Route::get('/risks/expiry', [AdminOperationsController::class, 'expiryRisk']);
     Route::get('/trade-relationships', [AdminController::class, 'trade']);
     Route::post('/trade-relationships', [AdminController::class, 'setTrade']);
     Route::get('/audit-log', [AdminController::class, 'auditLog']);

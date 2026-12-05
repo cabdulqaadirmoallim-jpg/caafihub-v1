@@ -147,7 +147,7 @@ class HardeningTest extends TestCase
     {
         $wh = $this->makeOrg('wholesaler', 'WH Audit');       // registers + verify (org.status)
         $this->med('Ibuprofen');                                  // medicine.create
-        $this->postJson('/admin/orgs/' . $wh['org_id'] . '/status', ['status' => 'suspended'], $this->admin)->assertStatus(200);
+        $this->postJson('/admin/orgs/' . $wh['org_id'] . '/status', ['status' => 'suspended', 'reason' => 'Compliance review'], $this->admin)->assertStatus(200);
         $this->postJson('/admin/trade-relationships',
             ['seller_type' => 'wholesaler', 'buyer_type' => 'customer', 'enabled' => true], $this->admin)->assertStatus(200);
 
@@ -156,7 +156,7 @@ class HardeningTest extends TestCase
         $this->assertSame('admin@x.so', $log[0]['admin_email']);
         $this->assertSame('wholesaler>customer', $log[0]['target_id']);
         $this->assertSame(true, $log[0]['details']['to']);
-        $this->assertEquals(['from' => 'verified', 'to' => 'suspended'], $log[1]['details']); // jsonb reorders keys
+        $this->assertEquals(['from' => 'verified', 'to' => 'suspended', 'reason' => 'Compliance review'], $log[1]['details']); // jsonb reorders keys
         $this->assertEquals(['from' => 'pending', 'to' => 'verified'], $log[3]['details']);
         $this->assertSame('Ibuprofen', $log[2]['details']['name']);
 

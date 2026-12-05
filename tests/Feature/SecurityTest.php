@@ -174,7 +174,7 @@ class SecurityTest extends TestCase
         $rt = $this->org('retailer', 'r@x.so');
         $this->getJson('/my/inventory', $rt)->assertStatus(200);
         $id = (int) DB::table('users')->where('email', 'r@x.so')->value('org_id');
-        $this->postJson("/admin/orgs/$id/status", ['status' => 'suspended'], $this->admin)->assertStatus(200);
+        $this->postJson("/admin/orgs/$id/status", ['status' => 'suspended', 'reason' => 'Compliance review'], $this->admin)->assertStatus(200);
         $this->getJson('/my/inventory', $rt)->assertStatus(403); // old token stops working at once
     }
 
