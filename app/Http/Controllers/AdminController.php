@@ -94,6 +94,9 @@ class AdminController extends Controller
             throw new ApiError('unknown org type');
         }
         $en = Input::truthy($d['enabled'] ?? null) ? 1 : 0;
+        if ($en && !Trade::policyAllows($s, $b)) {
+            throw new ApiError('Trade relationship is not allowed', 403);
+        }
         $admin = $request->attributes->get('user');
         DB::transaction(function () use ($s, $b, $en, $admin) {
             $before = DB::selectOne(
