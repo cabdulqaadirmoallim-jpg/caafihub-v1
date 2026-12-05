@@ -26,6 +26,9 @@ return [
     /* Batches closer to expiry than this many days are not sold (pharma safety). */
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
 
+    // Keep disabled until clinical licensing, privacy, retention and staging checks pass.
+    'prescriptions' => ['enabled' => filter_var(env('CAAFIHUB_PRESCRIPTIONS_ENABLED', false), FILTER_VALIDATE_BOOLEAN)],
+
     /* Display currency for the UI only (the API works in integer cents). */
     'currency' => env('CAAFIHUB_CURRENCY', 'USD'),
 

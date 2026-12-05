@@ -92,6 +92,11 @@
     'admin.updated': 'Updated', 'admin.confirm_suspend': 'Suspend {name}?', 'admin.confirm_enable': 'Enable {s} → {b}?', 'admin.confirm_disable': 'Disable {s} → {b}?',
     'admin.err_name': 'Enter the medicine name.', 'admin.med_added': 'Medicine added',
 
+    'err.Prescription review is not enabled': 'Prescription review is not enabled.',
+    'err.Pharmacist is not authorized': 'This pharmacist is not authorized.',
+    'err.Prescription request is not permitted': 'This prescription request is not permitted.',
+    'err.Prescription request not found': 'Prescription request was not found.',
+    'err.Prescription request already reviewed': 'This prescription has already been reviewed.',
     'err.generic': 'Something went wrong.', 'err.network': 'Cannot reach the server. Check your connection.',
     'err.Login required': 'Please log in.', 'err.Invalid or expired token': 'Your session expired. Please log in again.', 'err.Admin only': 'Admins only.',
     'err.Organization is not verified yet': 'Your business is not verified yet.', 'err.Wrong email or password': 'Wrong email or password.',
@@ -227,6 +232,11 @@
     'admin.updated': 'La cusboonaysiiyay', 'admin.confirm_suspend': 'Ma hakinaysaa {name}?', 'admin.confirm_enable': 'Ma furaysaa {s} → {b}?', 'admin.confirm_disable': 'Ma xidhaysaa {s} → {b}?',
     'admin.err_name': 'Geli magaca dawada.', 'admin.med_added': 'Dawada waa lagu daray',
 
+    'err.Prescription review is not enabled': 'Dib-u-eegista warqadda daawada lama hawlgelin.',
+    'err.Pharmacist is not authorized': 'Farmashiistahan lama oggola.',
+    'err.Prescription request is not permitted': 'Codsigan warqadda daawada lama oggola.',
+    'err.Prescription request not found': 'Codsiga warqadda daawada lama helin.',
+    'err.Prescription request already reviewed': 'Warqaddan daawada hore ayaa loo eegay.',
     'err.generic': 'Wax khalad ah ayaa dhacay.', 'err.network': 'Server-ka lama gaari karo. Hubi internet-kaaga.',
     'err.Login required': 'Fadlan gal.', 'err.Invalid or expired token': 'Fadhigaagii wuu dhacay. Fadlan mar kale gal.', 'err.Admin only': 'Maamule oo keliya.',
     'err.Organization is not verified yet': 'Ganacsigaaga weli lama xaqiijin.', 'err.Wrong email or password': 'Email ama password khalad ah.',
