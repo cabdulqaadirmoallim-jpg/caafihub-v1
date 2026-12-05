@@ -23,5 +23,8 @@
         <env name="CAAFIHUB_LOGIN_PER_EMAIL" value="1000" force="true"/>
         <env name="CAAFIHUB_LOGIN_PER_IP" value="1000" force="true"/>
         <env name="CAAFIHUB_REGISTER_PER_IP" value="1000" force="true"/>
+        <env name="CAAFIHUB_FORGOT_PER_EMAIL" value="1000" force="true"/>
+        <env name="CAAFIHUB_FORGOT_PER_IP" value="1000" force="true"/>
+        <env name="CAAFIHUB_RESET_PER_IP" value="1000" force="true"/>
     </php>
 </phpunit>

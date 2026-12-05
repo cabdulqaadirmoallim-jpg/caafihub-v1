@@ -154,6 +154,50 @@ class AuthController extends Controller
         return response()->noContent();
     }
 
+    /**
+     * Step 1 of "forgot password": email a reset link. The answer is the same whether or not the email has an
+     * account, so this cannot be used to find out who is registered.
+     */
+    public function forgot(Request $request): JsonResponse
+    {
+        $email = mb_strtolower(Input::strip(Input::str(Input::body($request), 'email')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ApiError('enter a valid email');
+        }
+        // Accounts from before the move to Supabase have no Supabase account until their first login, so Supabase
+        // sends them nothing; they still log in with their old password. Creating an account for them here would
+        // let anyone who knows their email disable that old password.
+        SupabaseAuth::recover($email, (string) config('caafihub.reset_url'));
+        return response()->json(['ok' => true], 202);
+    }
+
+    /**
+     * Step 2: the reset page sends the recovery token from the email link and the new password.
+     * Afterwards every session of the account is signed out, so the user logs in again with the new password.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $d = Input::body($request);
+        $token = Input::str($d, 'access_token');
+        $password = Input::str($d, 'password');
+        if (mb_strlen($password) < 8) {
+            throw new ApiError('password must be at least 8 characters');
+        }
+        try {
+            $sid = $token === '' ? null : SupabaseAuth::verifyRecovery($token);
+        } catch (ApiError $e) {
+            throw $e; // Supabase unreachable (503)
+        } catch (\Throwable $e) {
+            $sid = null;
+        }
+        if ($sid === null || !DB::selectOne('SELECT 1 FROM users WHERE supabase_uid=?', [$sid])) {
+            throw new ApiError('reset link is invalid or has expired');
+        }
+        SupabaseAuth::updatePassword($token, $password);
+        SupabaseAuth::logout($token, 'global');
+        return response()->json(['ok' => true]);
+    }
+
     private static function sessionBody(array $s): array
     {
         return ['token' => $s['access_token'], 'refresh_token' => $s['refresh_token'], 'expires_in' => $s['expires_in']];

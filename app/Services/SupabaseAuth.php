@@ -68,11 +68,54 @@ final class SupabaseAuth
         return self::session($r, 'refresh');
     }
 
+    /**
+     * Ask Supabase to email a password-reset link. The link signs the user in through Supabase and lands on
+     * $redirectTo with a short-lived recovery session in the URL fragment. Supabase answers the same way whether
+     * or not the account exists. Throws only when Supabase is unreachable or failing (5xx).
+     */
+    public static function recover(string $email, string $redirectTo): void
+    {
+        $r = self::send(fn () => self::public()->post(self::url('/recover?redirect_to=' . rawurlencode($redirectTo)), [
+            'email' => $email,
+        ]));
+        if ($r->successful()) {
+            return;
+        }
+        if ($r->status() >= 500) {
+            self::fail('recover', $r);
+        }
+        // 4xx: rate limit, or the email sender refused (e.g. the default sender only mails the project team).
+        // Logged for the operator; the caller still gives the user the same neutral answer.
+        Log::warning('supabase recover refused', ['status' => $r->status(), 'error_code' => self::errorCode($r)]);
+    }
+
+    /** Set a new password for the user who owns this (recovery) access token. */
+    public static function updatePassword(string $accessToken, string $password): void
+    {
+        $r = self::send(fn () => self::public()->withToken($accessToken)->put(self::url('/user'), [
+            'password' => $password,
+        ]));
+        if ($r->successful()) {
+            return;
+        }
+        $code = self::errorCode($r);
+        if ($code === 'weak_password') {
+            throw new ApiError('password must be at least 8 characters');
+        }
+        if ($code === 'same_password') {
+            throw new ApiError('new password must be different from the old one');
+        }
+        if (in_array($r->status(), [401, 403], true) || in_array($code, ['bad_jwt', 'session_not_found', 'user_not_found'], true)) {
+            throw new ApiError('reset link is invalid or has expired');
+        }
+        self::fail('updatePassword', $r);
+    }
+
     /** Revoke this session's refresh tokens. Best effort: the access token still expires on its own. */
-    public static function logout(string $accessToken): void
+    public static function logout(string $accessToken, string $scope = 'local'): void
     {
         try {
-            self::public()->withToken($accessToken)->post(self::url('/logout?scope=local'));
+            self::public()->withToken($accessToken)->post(self::url('/logout?scope=' . $scope));
         } catch (\Throwable $e) {
             Log::info('supabase logout failed', ['error' => $e->getMessage()]);
         }
@@ -83,6 +126,27 @@ final class SupabaseAuth
      * Throws UnexpectedValueException (or a php-jwt exception) when the token is not acceptable.
      */
     public static function verify(string $jwt): string
+    {
+        return self::claims($jwt)->sub;
+    }
+
+    /**
+     * Like verify(), but also requires that the session was started from a password-reset (recovery) link,
+     * so an ordinary sign-in token cannot be used to change the password without the old one.
+     */
+    public static function verifyRecovery(string $jwt): string
+    {
+        $claims = self::claims($jwt);
+        foreach (is_array($claims->amr ?? null) ? $claims->amr : [] as $a) {
+            // "recovery" per the Supabase JWT claims reference; "otp" covers email links verified as one-time codes.
+            if (is_object($a) && in_array($a->method ?? null, ['recovery', 'otp'], true)) {
+                return $claims->sub;
+            }
+        }
+        throw new UnexpectedValueException('not a recovery session');
+    }
+
+    private static function claims(string $jwt): object
     {
         try {
             $claims = JWT::decode($jwt, self::keys(false));
@@ -108,7 +172,7 @@ final class SupabaseAuth
         if (!is_string($sub) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $sub)) {
             throw new UnexpectedValueException('bad sub');
         }
-        return $sub;
+        return $claims;
     }
 
     // ---------- internals ----------

@@ -17,6 +17,9 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 - node --test: 39 passed / 0 failed. phpunit (PostgreSQL 16, with #26): 64 tests OK.
 - Browser E2E (local, synthetic data, local Supabase stand-in): 108 checks passed / 0 failed at 1280×860 and 390×844, all three admin roles; no page/console errors, no HTTP ≥ 400.
 - Without #26: admin pages degrade to a "needs the latest server update" message; suspend still works.
+## Run — 2026-12-05 ~18:30 UTC | feat/claude-forgot-password (base 396c6ab) | local (CI on the PR) | Claude
+- phpunit (PostgreSQL 16): OK (73 tests, 1022 assertions), incl. 9 new in tests/Feature/PasswordResetTest.php. node --test: 40 passed / 0 failed (1 new).
+- Browser E2E (local, synthetic data, local Supabase stand-in extended with /recover, PUT /user, logout scope=global): 34 checks passed / 0 failed at 1280×860 and 390×844. Live Supabase email delivery: NOT RUN.
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.

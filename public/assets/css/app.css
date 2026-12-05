@@ -82,6 +82,7 @@ button { cursor: pointer; }
 .check { display: flex; gap: 10px; align-items: center; } .check input { width: 20px; height: 20px; accent-color: var(--blue); }
 .alert { border-radius: 12px; padding: 12px 14px; font-size: 15px; }
 .alert.err { background: rgba(195, 48, 43, .1); color: var(--bad); } .alert.info { background: var(--soft); }
+.alert.ok { background: rgba(26, 135, 84, .12); color: var(--ok, #1a8754); }
 .empty { text-align: center; padding: 40px 18px; color: var(--mute); display: grid; justify-items: center; gap: 10px; }
 
 .panel { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
@@ -263,6 +264,7 @@ button.kpi:hover { border-color: var(--blue); }
 .typecard:hover, .typecard.on { border-color: var(--blue); background: var(--soft); }
 .typecard .ico { color: var(--blue); width: 26px; height: 26px; }
 .steps { display: flex; gap: 6px; } .steps i { height: 6px; flex: 1; border-radius: 6px; background: var(--soft); } .steps i.on { background: var(--blue); }
+.forgot { margin: -6px 0 0; text-align: right; font-size: 14px; } .forgot a { font-weight: 600; }
 .pw { position: relative; } .pw input { padding-right: 48px; } .pw .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .strength { height: 6px; border-radius: 6px; background: var(--soft); overflow: hidden; } .strength i { display: block; height: 100%; }
 @media (max-width: 760px) {

@@ -32,6 +32,7 @@
           </button>
         </div>
       </label>
+      <p class="forgot"><a href="/forgot-password" x-text="$store.i.t('login.forgot')"></a></p>
       <p class="alert err" x-show="error" x-cloak x-text="error"></p>
       <button class="btn pri lg block" type="submit" x-bind:disabled="loading">
         <span x-text="loading ? $store.i.t('common.loading') : $store.i.t('login.submit')"></span>
