@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CreditController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\MedicineController;
@@ -45,6 +46,8 @@ Route::middleware('auth.jwt:verified')->group(function () {
     Route::post('/orders/{oid}/paid', [OrderController::class, 'markPaid'])->whereNumber('oid');
     Route::post('/orders/{oid}/driver', [OrderController::class, 'driver'])->whereNumber('oid');
 
+    Route::get('/orders/{oid}/finance', [FinanceController::class, 'partySummary'])->whereNumber('oid');
+
     // business credit (pay later)
     Route::get('/credit', [CreditController::class, 'index']);
     Route::post('/credit', [CreditController::class, 'upsert']);
@@ -57,6 +60,10 @@ Route::middleware('auth.jwt:admin-review')->prefix('admin')->group(function () {
 });
 Route::get('/admin/orders', [AdminOperationsController::class, 'orders'])->middleware('auth.jwt:admin-orders');
 Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
+    Route::post('/finance/orders/{oid}/payment', [FinanceController::class, 'payment'])->whereNumber('oid');
+    Route::post('/finance/orders/{oid}/refund', [FinanceController::class, 'refund'])->whereNumber('oid');
+    Route::post('/finance/orders/{oid}/settlement', [FinanceController::class, 'settlement'])->whereNumber('oid');
+    Route::get('/finance/orders/{oid}/reconciliation', [FinanceController::class, 'reconciliation'])->whereNumber('oid');
     Route::get('/risks/credit', [AdminOperationsController::class, 'creditRisk']);
     Route::get('/risks/expiry', [AdminOperationsController::class, 'expiryRisk']);
     Route::get('/trade-relationships', [AdminController::class, 'trade']);
