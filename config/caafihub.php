@@ -26,6 +26,12 @@ return [
     /* Batches closer to expiry than this many days are not sold (pharma safety). */
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
 
+    // No implicit commission rate: explicitly configure the approved basis points before recording money.
+    'finance' => ['commission_bps' => env('CAAFIHUB_COMMISSION_BPS')],
+
+    // Keep disabled until clinical licensing, privacy, retention and staging checks pass.
+    'prescriptions' => ['enabled' => filter_var(env('CAAFIHUB_PRESCRIPTIONS_ENABLED', false), FILTER_VALIDATE_BOOLEAN)],
+
     // Enable only after enrollment/challenge UI and recovery procedure have been tested.
     'mfa' => ['required' => filter_var(env('CAAFIHUB_MFA_REQUIRED', false), FILTER_VALIDATE_BOOLEAN)],
 
