@@ -26,6 +26,9 @@ return [
     /* Batches closer to expiry than this many days are not sold (pharma safety). */
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
 
+    // No implicit commission rate: explicitly configure the approved basis points before recording money.
+    'finance' => ['commission_bps' => env('CAAFIHUB_COMMISSION_BPS')],
+
     /* Display currency for the UI only (the API works in integer cents). */
     'currency' => env('CAAFIHUB_CURRENCY', 'USD'),
 
