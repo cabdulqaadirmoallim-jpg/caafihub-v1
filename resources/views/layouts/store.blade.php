@@ -10,7 +10,7 @@
   <p class="center muted" style="padding:48px" x-show="!ready && !loadError" x-text="$store.i.t('common.loading')"></p>
 
   <template x-if="ready">
-    <div x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)">
+    <div x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)" x-on:ch-search.window="q = $event.detail; go('shop'); search()">
       <header class="top">
         <a class="logo" href="/customer"><i><svg class="ico"><use href="#i-clinic"/></svg></i>CaafiHub</a>
         <button type="button" class="loc" x-on:click="openArea()">
@@ -28,6 +28,9 @@
           <button type="button" class="tbtn" x-on:click="$store.i.toggle()" x-bind:aria-label="$store.i.t('common.language')">
             <svg class="ico"><use href="#i-globe"/></svg><span class="lbl-sm" x-text="$store.i.lang === 'so' ? 'English' : 'Soomaali'"></span>
           </button>
+          <a class="tbtn" href="/security" x-show="$store.app.mfa && $store.app.mfa.enabled" x-cloak x-bind:aria-label="$store.i.t('mfa.nav')">
+            <svg class="ico"><use href="#i-lock"/></svg><span class="lbl-sm" x-text="$store.i.t('mfa.nav')"></span>
+          </a>
           <button type="button" class="tbtn" x-on:click="logout()" x-bind:aria-label="$store.i.t('common.logout')"><svg class="ico"><use href="#i-logout"/></svg></button>
           <button type="button" class="tbtn" x-on:click="cartOpen = true" x-bind:aria-label="$store.i.t('cart.title') + ' (' + count + ')'">
             <svg class="ico lg"><use href="#i-cart"/></svg><span class="count" x-text="count"></span><span class="lbl-sm" x-text="$store.i.t('cart.title')"></span>
@@ -55,5 +58,6 @@
       </div>
     </div>
   </template>
+  @include('partials.assistant')
 </div>
 @endsection

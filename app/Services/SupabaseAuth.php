@@ -175,6 +175,101 @@ final class SupabaseAuth
         return $claims;
     }
 
+    /** The AAL claim is accepted only from a cryptographically validated access token. */
+    public static function assurance(string $jwt): string
+    {
+        return (self::claims($jwt)->aal ?? null) === 'aal2' ? 'aal2' : 'aal1';
+    }
+
+    /** Proxy only the fixed Supabase MFA endpoints using the current user's bearer token. */
+    public static function mfa(string $token, string $action, ?string $factor = null, array $data = []): array
+    {
+        $claims = self::claims($token);
+        $methods = array_map(fn ($a) => is_object($a) ? ($a->method ?? null) : null,
+            is_array($claims->amr ?? null) ? $claims->amr : []);
+        // Recovery-only sessions must reset their password and sign in again before enrolling a factor.
+        if (!in_array('password', $methods, true) && !in_array('totp', $methods, true)) {
+            throw new ApiError('Password sign-in is required for MFA', 403);
+        }
+        if ($factor !== null && !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di', $factor)) {
+            throw new ApiError('MFA request was rejected', 400);
+        }
+        $client = self::public()->withToken($token);
+        if ($action === 'enroll' && ($claims->aal ?? null) !== 'aal2') {
+            $factors = self::mfa($token, 'list')['factors'];
+            foreach ($factors as $f) {
+                if (($f['status'] ?? null) === 'verified') {
+                    throw new ApiError('Second factor verification is required', 403);
+                }
+            }
+        }
+        if ($action === 'remove' && ($claims->aal ?? null) !== 'aal2') {
+            throw new ApiError('Second factor verification is required', 403);
+        }
+        $r = self::send(fn () => match ($action) {
+            'list' => $client->get(self::url('/user')),
+            'enroll' => $client->post(self::url('/factors'), ['factor_type' => 'totp', 'friendly_name' => $data['friendly_name']]),
+            'challenge' => $client->post(self::url('/factors/' . $factor . '/challenge'), []),
+            'verify' => $client->post(self::url('/factors/' . $factor . '/verify'), ['challenge_id' => $data['challenge_id'], 'code' => $data['code']]),
+            'remove' => $client->delete(self::url('/factors/' . $factor)),
+            default => throw new \LogicException('Unknown MFA action'),
+        });
+        if (!$r->successful()) {
+            if ($r->status() === 429) {
+                throw new ApiError('Too many attempts. Try again later.', 429);
+            }
+            if ($r->clientError()) {
+                throw new ApiError('MFA request was rejected', 400);
+            }
+            self::fail('mfa', $r);
+        }
+        if ($action === 'list') {
+            if ($r->json('id') !== $claims->sub) {
+                self::fail('mfa list identity', $r);
+            }
+            $factors = $r->json('factors', []);
+            if (!is_array($factors)) {
+                self::fail('mfa list shape', $r);
+            }
+            return ['aal' => ($claims->aal ?? null) === 'aal2' ? 'aal2' : 'aal1',
+                'factors' => array_values(array_map(fn ($f) => array_intersect_key($f, array_flip(['id', 'factor_type', 'friendly_name', 'status'])),
+                    array_filter($factors, 'is_array')))];
+        }
+        if ($action === 'enroll') {
+            if (!is_string($r->json('id')) || !is_string($r->json('totp.secret')) || !is_string($r->json('totp.uri'))) {
+                self::fail('mfa enrollment shape', $r);
+            }
+            // Return the secret and otpauth URI; never log these or inject upstream SVG into HTML.
+            return ['factor_id' => $r->json('id'), 'secret' => $r->json('totp.secret'), 'uri' => $r->json('totp.uri')];
+        }
+        if ($action === 'challenge') {
+            if (!is_string($r->json('id'))) {
+                self::fail('mfa challenge shape', $r);
+            }
+            return ['challenge_id' => $r->json('id'), 'expires_at' => $r->json('expires_at')];
+        }
+        if ($action === 'verify') {
+            $access = $r->json('access_token');
+            $refresh = $r->json('refresh_token');
+            if (!is_string($access) || !is_string($refresh) || $refresh === '') {
+                self::fail('mfa verification shape', $r);
+            }
+            try {
+                $new = self::claims($access);
+            } catch (\Throwable) {
+                throw new ApiError('MFA request was rejected', 403);
+            }
+            if ($new->sub !== $claims->sub || ($new->aal ?? null) !== 'aal2'
+                || !is_string($claims->session_id ?? null) || ($new->session_id ?? null) !== $claims->session_id) {
+                throw new ApiError('MFA request was rejected', 403);
+            }
+            return ['token' => $access, 'refresh_token' => $refresh, 'expires_in' => (int) $r->json('expires_in', 3600), 'aal' => 'aal2'];
+        }
+        // Unenrollment can leave a stale aal2 access token until expiry. Force a new login.
+        self::logout($token);
+        return ['removed' => true, 'reauthenticate' => true];
+    }
+
     // ---------- internals ----------
 
     /** @return array<string, \Firebase\JWT\Key> */

@@ -13,6 +13,7 @@
   <script src="/assets/js/i18n.js" defer></script>
   <script src="/assets/js/core.js" defer></script>
   <script src="/assets/js/components.js" defer></script>
+  @stack('scripts')
   <script src="/assets/vendor/alpine-3.14.8.min.js" defer></script>
   <style>[x-cloak]{display:none !important}</style>
 </head>

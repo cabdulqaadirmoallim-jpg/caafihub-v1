@@ -30,6 +30,9 @@
           </div>
         </template>
         <div class="foot">
+          <a class="nav" href="/security" x-show="$store.app.mfa && $store.app.mfa.enabled" x-cloak>
+            <svg class="ico"><use href="#i-lock"/></svg><span x-text="$store.i.t('mfa.nav')"></span>
+          </a>
           <button type="button" class="nav" x-on:click="$store.i.toggle()" x-bind:aria-label="$store.i.t('common.language')">
             <svg class="ico"><use href="#i-globe"/></svg><span x-text="$store.i.lang === 'so' ? 'English' : 'Soomaali'"></span>
           </button>
@@ -54,5 +57,6 @@
       </main>
     </div>
   </template>
+  @include('partials.assistant')
 </div>
 @endsection

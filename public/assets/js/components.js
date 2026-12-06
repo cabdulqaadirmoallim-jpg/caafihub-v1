@@ -25,6 +25,9 @@ document.addEventListener('alpine:init', function () {
 
   Alpine.store('app', {
     me: null,
+    mfa: null, // { enabled, aal, factors } once a dashboard has loaded
+    rx: null,  // prescriptions: 'off' (switched off) | 'customer' | 'pharmacist' | 'none' (not authorised)
+    rxRows: [],
     toasts: [],
     badges: {},
     ask: null, // in-page confirm dialog: { title, text, yes, danger, resolve }
@@ -41,6 +44,7 @@ document.addEventListener('alpine:init', function () {
     // may the signed-in user open this page? (businesses: role pages; admins: per scope, see CH.adminTabs)
     canTab(t) {
       if (this.isAdmin) return CH.adminTabs(this.adminScope).indexOf(t) >= 0;
+      if (t === 'rx') return this.rx === 'pharmacist'; // only authorised pharmacists see the prescription queue
       return !(t === 'buy' && !this.caps.can_buy);
     },
     get verified() { return this.isAdmin || !!(this.org && this.org.status === 'verified'); },
@@ -98,7 +102,7 @@ document.addEventListener('alpine:init', function () {
       email: '', password: '', show: false, loading: false, error: '',
       async init() {
         if (!CH.Auth.token()) return;
-        try { location.replace(CH.homeFor(await CH.api('GET', '/me'))); } catch (e) { CH.Auth.clear(); }
+        try { location.replace(await CH.afterLogin(await CH.api('GET', '/me'))); } catch (e) { CH.Auth.clear(); }
       },
       async submit() {
         this.error = '';
@@ -106,9 +110,82 @@ document.addEventListener('alpine:init', function () {
         this.loading = true;
         try {
           const me = await CH.login(this.email.trim(), this.password);
-          location.href = CH.homeFor(me);
+          location.href = await CH.afterLogin(me);
         } catch (e) { this.error = Alpine.store('i').err(e.message); } finally { this.loading = false; }
       },
+    };
+  });
+
+  // ---------- 2FA page (/security): set up an authenticator app, enter the code, or manage the app ----------
+  Alpine.data('securityPage', function () {
+    return {
+      state: 'loading', // loading | off | enroll | challenge | ok | error
+      me: null, factors: [], setup: null, code: '', loading: false, error: '', removing: false,
+      async init() {
+        if (!CH.Auth.token()) { location.replace('/login'); return; }
+        try { this.me = await CH.api('GET', '/me'); } catch (e) { if (e.status !== 401) { this.error = Alpine.store('i').err(e.message); this.state = 'error'; } return; }
+        await this.load();
+      },
+      async load() {
+        this.error = '';
+        if (this.me && this.me.features && this.me.features.mfa === false) { this.state = 'off'; return; }
+        try {
+          const st = await CH.mfaState();
+          this.factors = CH.verifiedFactors(st);
+          this.state = CH.mfaNext(st);
+        } catch (e) { this.error = Alpine.store('i').err(e.message); this.state = 'error'; }
+      },
+      get home() { return this.me ? CH.homeFor(this.me) : '/login'; },
+      secret() { return this.setup ? CH.groupSecret(this.setup.secret) : ''; },
+      // QR drawn here from the otpauth address (no image from the network); empty if the QR script is missing
+      qr() {
+        if (!this.setup || typeof window.qrcode !== 'function') return '';
+        try { const q = window.qrcode(0, 'M'); q.addData(this.setup.uri); q.make(); return q.createDataURL(5, 4); } catch (e) { return ''; }
+      },
+      async startSetup() {
+        this.loading = true; this.error = '';
+        try {
+          // a unique name, so an unfinished earlier setup never blocks a new one
+          const name = 'CaafiHub ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
+          this.setup = await CH.api('POST', '/auth/mfa/factors', { friendly_name: name });
+          this.code = '';
+        } catch (e) { this.error = Alpine.store('i').err(e.message); } finally { this.loading = false; }
+      },
+      // challenge + verify; on success the server returns a new (2FA-passed) session
+      async check(factorId) {
+        const c = CH.normCode(this.code);
+        this.error = '';
+        if (c.length !== 6) { this.error = tr('mfa.need6'); return false; }
+        this.loading = true;
+        try {
+          const ch = await CH.api('POST', '/auth/mfa/factors/' + factorId + '/challenge', {});
+          const v = await CH.api('POST', '/auth/mfa/factors/' + factorId + '/verify', { challenge_id: ch.challenge_id, code: c });
+          CH.Auth.setSession(v);
+          this.code = '';
+          return true;
+        } catch (e) {
+          this.error = e.message === 'MFA request was rejected' ? tr('mfa.wrong') : Alpine.store('i').err(e.message);
+          return false;
+        } finally { this.loading = false; }
+      },
+      async finishSetup() {
+        if (!this.setup) return;
+        if (await this.check(this.setup.factor_id)) { this.setup = null; app().toast(tr('mfa.set_ok')); await this.load(); }
+      },
+      async enterCode() {
+        if (!this.factors.length) return;
+        if (await this.check(this.factors[0].id)) location.href = this.home;
+      },
+      async remove(f) {
+        if (!(await ask(tr('mfa.remove_q'), { danger: true, yes: tr('mfa.remove') }))) return;
+        this.removing = true;
+        try {
+          await CH.api('DELETE', '/auth/mfa/factors/' + f.id);
+          CH.Auth.clear(); // the server signed this session out; log in again to set up a new app
+          location.href = '/login';
+        } catch (e) { fail(e); } finally { this.removing = false; }
+      },
+      async logout() { await CH.logout(); location.href = '/login'; },
     };
   });
 
@@ -220,13 +297,37 @@ document.addEventListener('alpine:init', function () {
         try {
           await CH.api('POST', '/auth/register', body);
           const me = await CH.login(f.email.trim(), f.password);
-          location.href = CH.homeFor(me);
+          location.href = await CH.afterLogin(me);
         } catch (e) { this.error = Alpine.store('i').err(e.message); } finally { this.loading = false; }
       },
     };
   });
 
   // ---------- dashboard shell ----------
+  // Prescriptions: find out once per page whether the feature is on and what this user may do with it.
+  async function loadRx(me) {
+    const o = me && me.org;
+    app().rx = null; app().rxRows = [];
+    if (!o || o.status !== 'verified' || (o.org_type !== 'customer' && o.org_type !== 'retailer')) return;
+    if (me.features && me.features.prescriptions === false) { app().rx = 'off'; return; } // no request while switched off
+    try {
+      app().rxRows = await CH.api('GET', '/prescriptions');
+      app().rx = o.org_type === 'customer' ? 'customer' : 'pharmacist';
+    } catch (e) { app().rx = e.message === 'Prescription review is not enabled' ? 'off' : 'none'; }
+  }
+  async function refreshRx() {
+    try { app().rxRows = await CH.api('GET', '/prescriptions'); } catch (e) { fail(e); }
+  }
+  // open a protected file in a new tab (falls back to download where pop-ups are blocked)
+  async function openFile(path, name) {
+    const blob = await CH.fetchFile(path);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
   Alpine.data('dash', function (home, tabsCsv) {
     const tabs = tabsCsv.split(',');
     return {
@@ -238,6 +339,12 @@ document.addEventListener('alpine:init', function () {
           const h = CH.homeFor(me);
           if (h !== home) { location.replace(h); return; }
           app().me = me;
+          try {
+            app().mfa = (me.features && me.features.mfa === false) ? { enabled: false, aal: 'aal1', factors: [] } : await CH.mfaState();
+            const next = CH.mfaNext(app().mfa);
+            if (next === 'enroll' || next === 'challenge') { location.replace('/security'); return; }
+          } catch (e) { app().mfa = null; } // the server still enforces 2FA on every protected call
+          await loadRx(me);
           if (tabs.indexOf(this.tab) < 0 || !app().canTab(this.tab)) {
             this.tab = tabs.filter(function (t) { return app().canTab(t); })[0] || tabs[0];
           }
@@ -337,6 +444,29 @@ document.addEventListener('alpine:init', function () {
       get creditOk() { const c = this.creditLine; return !!c && c.overdue_cents === 0 && this.total <= c.available_cents; },
       get buyerType() { return app().org ? app().org.org_type : ''; },
       rxLocked(l) { return this.buyerType === 'customer' && !!l.requires_prescription; },
+      // ---- customer: send a prescription for a medicine that needs one (feature switch on the server) ----
+      rxFor: null, rxQty: 1, rxFile: null, rxBusy: false, rxErr: '',
+      get rxOn() { return app().rx === 'customer'; },
+      rxStart(l) { this.rxFor = l; this.rxQty = Math.max(1, Number(l.min_order_qty) || 1); this.rxFile = null; this.rxErr = ''; },
+      rxPick(ev) { this.rxFile = (ev.target.files && ev.target.files[0]) || null; this.rxErr = this.rxFile ? (CH.rxFileProblem(this.rxFile) ? tr(CH.rxFileProblem(this.rxFile)) : '') : ''; },
+      async rxSend() {
+        const l = this.rxFor; if (!l) return;
+        const problem = CH.rxFileProblem(this.rxFile);
+        const qty = parseInt(this.rxQty, 10);
+        this.rxErr = '';
+        if (problem) { this.rxErr = tr(problem); return; }
+        if (!(qty >= (Number(l.min_order_qty) || 1))) { this.rxErr = tr('rx.err_qty', { n: l.min_order_qty || 1 }); return; }
+        const fd = new FormData();
+        fd.append('listing_id', String(l.id)); fd.append('qty', String(qty)); fd.append('document', this.rxFile);
+        this.rxBusy = true;
+        try {
+          await CH.api('POST', '/prescriptions', fd);
+          this.rxFor = null;
+          app().toast(tr('rx.sent'));
+          await refreshRx();
+        } catch (e) { this.rxErr = Alpine.store('i').err(e.message); } finally { this.rxBusy = false; }
+      },
+      async rxOpenDoc(r) { try { await openFile('/prescriptions/' + r.id + '/document', 'prescription-' + r.id); } catch (e) { fail(e); } },
       async search() {
         this.loading = true;
         try { CH.env.cartStorage.setItem('ch.area', this.area.trim()); } catch (e) { /* ignore */ }
@@ -445,7 +575,14 @@ document.addEventListener('alpine:init', function () {
         try {
           const o = await CH.api('GET', '/orders/' + id);
           o.role = CH.roleIn(o, app().org.id);
+          o.money = null;
           this.detail = o;
+          if (o.payment_method === 'mobile_money') {
+            const self = this;
+            CH.api('GET', '/orders/' + id + '/finance')
+              .then(function (m) { if (self.detail && self.detail.id === o.id) self.detail.money = m; })
+              .catch(function () { /* older server or nothing recorded: the section stays hidden */ });
+          }
           this.driver = { name: o.driver_name || '', phone: o.driver_phone || '' };
         } catch (e) { fail(e); }
       },
@@ -737,6 +874,201 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // ---------- assistant: a chat helper for customers and pharmacies/clinics (no external AI) ----------
+  // It reads the user's message (CH.assistIntent), answers from the user's own data through the normal API,
+  // and offers buttons that use the existing screens. Nothing is stored or sent anywhere else.
+  Alpine.data('assistant', function () {
+    let seq = 0;
+    return {
+      open: false, msgs: [], input: '', busy: false,
+      get business() { return !!(app().org && app().org.org_type !== 'customer'); },
+      get chips() {
+        const c = this.business
+          ? ['incoming', 'stock', 'find', 'credit', 'order', 'contact']
+          : ['find', 'order', 'pay', 'delivery', 'contact'];
+        if (app().rx === 'customer' || app().rx === 'pharmacist') c.splice(2, 0, 'rx');
+        return c;
+      },
+      toggle() {
+        this.open = !this.open;
+        if (this.open && !this.msgs.length) this.bot(tr('bot.hello', { name: (app().me && app().me.user.name) || '' }), { chips: true });
+        if (this.open) this.$nextTick(() => { const el = this.$refs.input; if (el) el.focus(); });
+      },
+      bot(text, extra) { this.msgs.push(Object.assign({ id: ++seq, from: 'bot', text: text, items: [], actions: [] }, extra || {})); this.scroll(); },
+      scroll() { this.$nextTick(() => { const el = this.$refs.log; if (el) el.scrollTop = el.scrollHeight; }); },
+      chip(k) { this.ask(tr('bot.chip_' + k), k); },
+      send() { const t = this.input.trim(); if (!t || this.busy) return; this.input = ''; this.ask(t); },
+      async ask(text, forced) {
+        this.msgs.push({ id: ++seq, from: 'me', text: text.slice(0, 300) }); this.scroll();
+        const it = forced ? { intent: forced, term: '', orderId: null } : CH.assistIntent(text);
+        this.busy = true;
+        try { await this.answer(it); }
+        catch (e) { this.bot(Alpine.store('i').err(e && e.message)); }
+        finally { this.busy = false; }
+      },
+      async answer(it) {
+        const k = it.intent;
+        if (k === 'help') return this.bot(tr('bot.menu'), { chips: true });
+        if (k === 'find') return this.find(it.term);
+        if (k === 'order') return this.order(it.orderId);
+        if (k === 'incoming') return this.incoming();
+        if (k === 'stock') return this.stock();
+        if (k === 'credit') return this.credit();
+        if (k === 'rx') return this.rx();
+        if (k === 'contact') {
+          return this.bot(tr('bot.faq_contact', { email: CH.SUPPORT_EMAIL }), { actions: [{ kind: 'mail', label: tr('bot.email_us'), to: CH.SUPPORT_EMAIL }] });
+        }
+        if (k === 'pay' || k === 'delivery' || k === 'security') {
+          return this.bot(tr('bot.faq_' + k + (this.business && (k === 'pay' || k === 'delivery') ? '_biz' : '')));
+        }
+        return this.bot(tr('bot.unknown'), { chips: true });
+      },
+      async find(term) {
+        if (!term) return this.bot(tr('bot.which_med'));
+        const rows = await CH.api('GET', '/listings?q=' + encodeURIComponent(term));
+        if (!rows.length) return this.bot(tr('bot.no_med', { q: term }), { actions: [{ kind: 'search', label: tr('bot.see_all'), term: term }] });
+        const top = rows.slice().sort(function (a, b) { return a.unit_price_cents - b.unit_price_cents; }).slice(0, 3);
+        const items = top.map(function (l) {
+          return { title: l.name + (l.strength ? ' ' + l.strength : ''), sub: l.seller_name + (l.seller_district ? ' · ' + l.seller_district : ''),
+            right: Alpine.store('i').money(l.unit_price_cents), note: l.requires_prescription ? tr('store.rx') : (l.min_order_qty > 1 ? tr('bot.moq', { n: l.min_order_qty }) : '') };
+        });
+        this.bot(tr('bot.found', { n: rows.length, q: term }), { items: items, actions: [{ kind: 'search', label: tr('bot.open_shop'), term: term }] });
+      },
+      async order(id) {
+        const rows = await CH.api('GET', '/orders');
+        let row = null;
+        if (id) row = rows.filter(function (r) { return r.id === id; })[0] || null;
+        else row = rows.filter(function (r) { return r.my_role === 'buyer'; })[0] || rows[0] || null;
+        if (id && !row) return this.bot(tr('bot.no_order', { id: id }));
+        if (!row) return this.bot(tr('bot.no_orders'), { actions: [{ kind: 'goto', label: tr('bot.chip_find'), tab: this.business ? 'buy' : 'shop' }] });
+        const o = await CH.api('GET', '/orders/' + row.id);
+        const other = row.my_role === 'buyer' ? o.seller_name : o.buyer_name;
+        const acts = [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }];
+        if (o.driver_name && o.driver_phone && o.status !== 'delivered' && o.status !== 'cancelled') acts.unshift({ kind: 'tel', label: tr('bot.call_driver', { name: o.driver_name }), tel: o.driver_phone });
+        if (row.my_role === 'buyer' && (o.status === 'delivered' || o.status === 'cancelled')) acts.push({ kind: 'reorder', label: tr('orders.reorder'), id: o.id });
+        this.bot(tr('bot.order_' + (row.my_role === 'buyer' ? 'buy' : 'sell'), { id: o.id, status: tr('status.' + o.status), other: other || '', total: Alpine.store('i').money(o.total_cents) })
+          + (o.driver_name && o.status === 'shipped' ? ' ' + tr('bot.on_way', { name: o.driver_name }) : ''), { actions: acts });
+      },
+      async incoming() {
+        if (!this.business) return this.bot(tr('bot.biz_only'));
+        const rows = (await CH.api('GET', '/orders')).filter(function (r) { return r.my_role === 'seller' && r.status === 'placed'; });
+        if (!rows.length) return this.bot(tr('bot.no_incoming'));
+        this.bot(tr('bot.incoming', { n: rows.length }), {
+          items: rows.slice(0, 5).map(function (r) { return { title: '#' + r.id + ' · ' + r.buyer_name, sub: r.created_at, right: Alpine.store('i').money(r.total_cents), note: tr('pay.' + r.payment_method) }; }),
+          actions: [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }],
+        });
+      },
+      async stock() {
+        if (!this.business) return this.bot(tr('bot.biz_only'));
+        const a = CH.stockAlerts(CH.groupInventory(await CH.api('GET', '/my/inventory')), 90, 10);
+        if (!a.expiring.length && !a.low.length) return this.bot(tr('bot.stock_ok'));
+        const items = a.expiring.slice(0, 4).map(function (x) {
+          return { title: x.name + (x.strength ? ' ' + x.strength : ''), sub: tr('inv.batch') + ' ' + x.batch_no + ' · ' + x.qty, right: x.days < 0 ? tr('shelf.expired') : tr('bot.days_left', { n: x.days }), bad: true };
+        }).concat(a.low.slice(0, 4).map(function (x) {
+          return { title: x.name + (x.strength ? ' ' + x.strength : ''), sub: tr('bot.low_stock'), right: String(x.qty) };
+        }));
+        this.bot(tr('bot.stock', { e: a.expiring.length, l: a.low.length }), { items: items, actions: [{ kind: 'goto', label: tr('bot.open_stock'), tab: 'sell' }] });
+      },
+      async credit() {
+        if (!this.business) return this.bot(tr('bot.credit_customer'));
+        const c = await CH.api('GET', '/credit');
+        const owe = (c.received || []).filter(function (r) { return r.owed_cents > 0 || r.active; });
+        const sum = function (rows, f) { return rows.reduce(function (t, r) { return t + (Number(r[f]) || 0); }, 0); };
+        if (!owe.length && !(c.given || []).length) return this.bot(tr('bot.no_credit'));
+        const items = owe.slice(0, 4).map(function (r) {
+          return { title: r.other_name, sub: tr('bot.can_use', { amount: Alpine.store('i').money(r.available_cents) }), right: Alpine.store('i').money(r.owed_cents), bad: r.overdue_cents > 0, note: r.overdue_cents > 0 ? tr('credit.overdue') : '' };
+        });
+        this.bot(tr('bot.credit', { owe: Alpine.store('i').money(sum(owe, 'owed_cents')), late: Alpine.store('i').money(sum(owe, 'overdue_cents')), owed: Alpine.store('i').money(sum(c.given || [], 'owed_cents')) }),
+          { items: items, actions: [{ kind: 'goto', label: tr('bot.open_credit'), tab: 'credit' }] });
+      },
+      async rx() {
+        const mode = app().rx;
+        if (mode === 'customer') {
+          const rows = app().rxRows;
+          if (!rows.length) return this.bot(tr('bot.rx_none'));
+          return this.bot(tr('bot.rx_mine', { n: rows.length }), {
+            items: rows.slice(0, 5).map(function (r) { return { title: r.medicine_name + (r.strength ? ' ' + r.strength : ''), sub: r.seller_name, right: tr('rx.st_' + r.status), bad: r.status === 'rejected' }; }),
+            actions: [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }],
+          });
+        }
+        if (mode === 'pharmacist') {
+          const n = app().rxRows.filter(function (r) { return r.status === 'pending'; }).length;
+          return this.bot(tr('bot.rx_queue', { n: n }), { actions: [{ kind: 'goto', label: tr('tab.rx'), tab: 'rx' }] });
+        }
+        return this.bot(tr('bot.rx_off'));
+      },
+      act(a) {
+        if (a.kind === 'goto') window.dispatchEvent(new CustomEvent('ch-goto', { detail: a.tab }));
+        else if (a.kind === 'search') window.dispatchEvent(new CustomEvent('ch-search', { detail: a.term }));
+        else if (a.kind === 'reorder') window.dispatchEvent(new CustomEvent('ch-reorder', { detail: a.id }));
+        else if (a.kind === 'tel') { location.href = 'tel:' + String(a.tel).replace(/[ -]/g, ''); return; }
+        else if (a.kind === 'mail') { location.href = 'mailto:' + a.to + '?subject=' + encodeURIComponent('CaafiHub'); return; }
+        if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) this.open = false; // phones: show the screen
+      },
+    };
+  });
+
+  // ---------- pharmacist: prescriptions sent to this pharmacy / clinic ----------
+  Alpine.data('rxQueue', function () {
+    return {
+      filter: 'pending', open: null, decision: '', reason: '', busy: false, err: '',
+      get rows() {
+        const f = this.filter;
+        return app().rxRows.filter(function (r) { return f === 'all' || r.status === f; });
+      },
+      get pendingCount() { return app().rxRows.filter(function (r) { return r.status === 'pending'; }).length; },
+      init() { app().badges.rx = this.pendingCount; },
+      async reload() { await refreshRx(); app().badges.rx = this.pendingCount; },
+      start(r) { this.open = r; this.decision = ''; this.reason = ''; this.err = ''; },
+      async doc(r) { try { await openFile('/prescriptions/' + r.id + '/document', 'prescription-' + r.id); } catch (e) { fail(e); } },
+      async review() {
+        const r = this.open; if (!r) return;
+        const reason = this.reason.trim();
+        this.err = '';
+        if (this.decision !== 'approved' && this.decision !== 'rejected') { this.err = tr('rx.err_decision'); return; }
+        if (reason.length < 3) { this.err = tr('rx.err_reason'); return; }
+        this.busy = true;
+        try {
+          await CH.api('POST', '/prescriptions/' + r.id + '/review', { decision: this.decision, reason: reason });
+          app().toast(tr(this.decision === 'approved' ? 'rx.approved_t' : 'rx.rejected_t'));
+          this.open = null;
+          await this.reload();
+        } catch (e) { this.err = Alpine.store('i').err(e.message); } finally { this.busy = false; }
+      },
+    };
+  });
+
+  // ---------- Super Admin: who may review prescriptions at a pharmacy / clinic ----------
+  Alpine.data('adminPharmacists', function () {
+    return {
+      org: null, data: null, err: '', busy: false, form: { uid: null, license: '', until: '' },
+      get today() { return CH.env.today(); },
+      async show(o) {
+        this.org = o; this.data = null; this.err = ''; this.form = { uid: null, license: '', until: '' };
+        try { this.data = await CH.api('GET', '/admin/orgs/' + o.id + '/staff'); } catch (e) { this.err = Alpine.store('i').err(e.message); }
+      },
+      start(u) { this.form = { uid: u.id, license: u.license_reference || '', until: '' }; this.err = ''; },
+      async grant() {
+        const lic = this.form.license.trim();
+        this.err = '';
+        if (lic.length < 2 || lic.length > 160) { this.err = tr('rx.err_license'); return; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(this.form.until) || this.form.until < CH.env.today()) { this.err = tr('rx.err_until'); return; }
+        this.busy = true;
+        try {
+          await CH.api('POST', '/admin/pharmacists/' + this.form.uid + '/authorize', { license_reference: lic, valid_until: this.form.until });
+          app().toast(tr('rx.granted'));
+          await this.show(this.org);
+        } catch (e) { this.err = Alpine.store('i').err(e.message); } finally { this.busy = false; }
+      },
+      async revoke(u) {
+        if (!(await ask(tr('rx.revoke_q', { name: u.name }), { danger: true, yes: tr('rx.revoke') }))) return;
+        this.busy = true;
+        try { await CH.api('DELETE', '/admin/pharmacists/' + u.id + '/authorize'); app().toast(tr('rx.revoked')); await this.show(this.org); }
+        catch (e) { this.err = Alpine.store('i').err(e.message); } finally { this.busy = false; }
+      },
+    };
+  });
+
   Alpine.data('adminTrade', function () {
     return {
       rows: [], loading: true, types: ORG_TYPES,
@@ -823,6 +1155,30 @@ document.addEventListener('alpine:init', function () {
       setStuck() { this.stuckOnly = !this.stuckOnly; this.status = ''; this.load(); },
       party(name, type) { return name || tr('type.' + type); }, // customer names are never sent
       init() { this.load(); },
+
+      // ---- money held by CaafiHub (Super Admin; mobile-money orders) ----
+      money: null, rec: null, moneyRef: '', moneyBusy: false, moneyErr: '',
+      plan() { return CH.moneyPlan(this.rec, this.money); }, // a method: Object.assign would freeze a getter
+      async openMoney(o) {
+        this.money = o; this.rec = null; this.moneyRef = ''; this.moneyErr = '';
+        try { this.rec = await CH.api('GET', '/admin/finance/orders/' + o.id + '/reconciliation'); }
+        catch (e) { this.moneyErr = Alpine.store('i').err(e.message); }
+      },
+      async record(a) {
+        const ref = this.moneyRef.trim();
+        this.moneyErr = '';
+        if (!CH.refOk(ref)) { this.moneyErr = tr('fin.err_ref'); return; }
+        const q = tr('fin.confirm_' + a.kind, { amount: Alpine.store('i').money(a.amount), ref: ref, id: this.money.id });
+        if (!(await ask(q, { yes: tr('fin.do_' + a.kind), danger: a.kind === 'refund' }))) return;
+        this.moneyBusy = true;
+        try {
+          const currency = (this.rec && this.rec.currency) || CURRENCY;
+          const r = await CH.api('POST', '/admin/finance/orders/' + this.money.id + '/' + a.kind, { external_reference: ref, amount_cents: a.amount, currency: currency });
+          app().toast(tr(r && r.replayed ? 'fin.replayed' : 'fin.saved'));
+          this.moneyRef = '';
+          await this.openMoney(this.money);
+        } catch (e) { this.moneyErr = Alpine.store('i').err(e.message); } finally { this.moneyBusy = false; }
+      },
     });
   });
 
