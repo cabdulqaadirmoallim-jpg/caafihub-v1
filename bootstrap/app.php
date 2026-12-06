@@ -7,6 +7,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -32,6 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn () => true); // pure JSON API
         $exceptions->render(
             fn (ApiError $e) => response()->json(['error' => $e->getMessage()], $e->status)
+        );
+        // Form validation ($request->validate): same {"error": ...} shape (first message), status stays 422.
+        // Without this the browser only sees Laravel's {"message","errors"} and shows "HTTP 422".
+        $exceptions->render(
+            fn (ValidationException $e) => response()->json(
+                ['error' => (string) collect($e->errors())->flatten()->first()], $e->status
+            )
         );
         // Rate limit hit: same {"error": ...} shape as every other API error, keeps the Retry-After header.
         $exceptions->render(

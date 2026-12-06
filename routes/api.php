@@ -80,6 +80,7 @@ Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
     Route::post('/finance/orders/{oid}/refund', [FinanceController::class, 'refund'])->whereNumber('oid');
     Route::post('/finance/orders/{oid}/settlement', [FinanceController::class, 'settlement'])->whereNumber('oid');
     Route::get('/finance/orders/{oid}/reconciliation', [FinanceController::class, 'reconciliation'])->whereNumber('oid');
+    Route::get('/orgs/{oid}/staff', [PrescriptionController::class, 'staff'])->whereNumber('oid');
     Route::post('/pharmacists/{uid}/authorize', [PrescriptionController::class, 'authorizePharmacist'])->whereNumber('uid');
     Route::delete('/pharmacists/{uid}/authorize', [PrescriptionController::class, 'revokePharmacist'])->whereNumber('uid');
     Route::get('/risks/credit', [AdminOperationsController::class, 'creditRisk']);

@@ -127,3 +127,57 @@ Owner setup before it works live (no code can do these):
 Risks: amr value for a recovery-link session is taken from Supabase's JWT claims reference, not yet seen on the live project;
 if live reset says "link invalid", check the token's amr first.
 Next: owner does setup 1–2, then one live test with a real inbox. Approval needed: merge and deploy.
+
+## 2026-12-06 00:30 UTC | Claude | T13 | feat/claude-v1-ui-finance-rx-mfa | base c8a3ec3 (#31) | PR: into integration/v1-finance-rx-mfa-20261205
+Owner decisions (05 Dec, chat): CaafiHub holds mobile-money payments and takes a commission (rate not given yet); 2FA for everyone;
+no staging for now (test locally); prescription screens built but switched off.
+Integration of #28/#29/#30 (#31) on top of main 5bbd6b6: merges cleanly; phpunit 78/78 before my changes.
+UI added (Blade/Alpine, Somali first):
+- 2FA: /security page (set up with a locally drawn QR + "open in my app" link + key, enter code, remove). After login and on any
+  403 "Second factor verification is required" the user is sent there. Menu link "Amniga" only when 2FA is on. Vendored
+  qrcode-generator 1.4.4 (MIT, hash in public/assets/vendor/README.md).
+- Money: Super Admin "Lacagta" panel on mobile-money orders: record payment received → payout to seller (amount = total − commission,
+  same integer maths as the server) or refund; ledger list; confirm dialog; transaction number checked. Buyer/seller order drawer
+  shows the money status (seller sees payout + commission; buyer sees refund only).
+- Prescriptions: customer "Dir warqadda dhakhtarka" upload (PDF/JPG/PNG ≤ 2 MB), "My prescriptions" list; pharmacist tab
+  "Warqadaha dhakhtarka" (open file, approve/reject with reason) only for authorised pharmacists; Super Admin "Farmashiistayaasha"
+  drawer to authorise/revoke staff with licence number + expiry.
+Server changes I made on top of #31 (please review, ChatGPT/Codex):
+- bootstrap/app.php: ValidationException rendered as {"error": first message}, status 422 kept (UI showed "HTTP 422").
+- AuthController::me adds `features: {mfa, prescriptions}` so pages do not probe switched-off features (each probe was a 503 =
+  noise in Railway's 5xx metrics).
+- PrescriptionController::index adds medicine_name, strength, seller_name (joins; no buyer identity added).
+- New GET /admin/orgs/{oid}/staff (Super Admin): staff of an org with pharmacist authorization; readable while the feature is off.
+Findings in #31 for ChatGPT/Codex (not changed by me):
+1. 2FA has no recovery path: a user who loses the phone is locked out; needs an admin "reset 2FA" (Supabase admin factor delete) + audit.
+2. GET /orders/{id}/finance returns commission and seller payable to the buyer too (UI hides it); consider a buyer-only view.
+3. An approved prescription still cannot be ordered (dispensing_enabled false) — the actual Rx checkout is not built.
+4. Prescription files are encrypted with APP_KEY: rotating APP_KEY makes old files unreadable; no retention/deletion rule yet.
+5. Refunds are full-amount only and impossible after payout; partial refunds/returns are not modelled.
+Owner items (cannot be done in code): commission rate (CAAFIHUB_COMMISSION_BPS); legal check of holding customer money; pharmacy/clinic
+licensing and health-data privacy rules in Somalia; 2FA recovery policy; live 2FA test with a real phone after deploy.
+Approval needed: review + merge into #31, then #31 into main, then deploy.
+
+## 2026-12-06 02:30 UTC | Claude | T14 | feat/claude-assistant | base b016f1f (#32) | PR: into feat/claude-v1-ui-finance-rx-mfa
+Owner request (06 Dec, chat): build a customer/retailer chatbot and connect it. Working unattended; decision taken: no external AI
+(no cost, no customer data sent to a third party); an AI model can be added later only with the owner's approval.
+- What it is: a "Caawimaad / Help" button (customers, pharmacies, clinics; not wholesalers/admins). It understands common Somali and
+  English questions (CH.assistIntent in core.js, tested) and answers from the user's own data through existing endpoints only:
+  GET /listings (find medicine, lowest prices), /orders and /orders/{id} (status, driver, reorder), /my/inventory (expiring/low stock),
+  /credit (pay later), prescriptions (when on). FAQ answers for payment, delivery, 2FA/password, contact. Buttons hand off to the
+  existing screens (shop search, orders, stock, pay later, call driver, reorder). No new API, nothing stored, no logs of messages.
+- Placement: under drawers/dialogs (z-index 35 < .scrim 40); full screen on phones; page bottom padding so it never covers content.
+- Open owner questions: support contact (phone/email) for "talk to someone"; whether to add an AI model (which provider, budget,
+  privacy wording) later.
+Tests: node 45 (intent + stock alerts), phpunit 83 (contract test covers the helper's API calls), browser 41/41 laptop + phone.
+
+## 2026-12-06 05:30 UTC | Claude | owner decisions + merge/deploy of #31/#32/#33
+Owner decisions (06 Dec, chat):
+- Commission is NOT a fixed rate. #28 supports only one global rate (CAAFIHUB_COMMISSION_BPS), so it stays unset: recording money
+  answers "Financial policy is not configured" until the variable-rate rule is defined (owner to say how it varies) and built.
+- Yes: CaafiHub holds customers' mobile-money payments.
+- Support contact: caafihub@gmail.com (chat helper "talk to someone" + 2FA "lost your phone?").
+- Prescriptions are checked by a licensed pharmacist; CaafiHub keeps the pharmacist's licence on file (matches the Super Admin
+  authorisation with licence number + expiry). Prescriptions stay switched off until the owner turns them on.
+- Not answered yet: 2FA recovery procedure, AI for the chat helper -> 2FA stays off; helper stays without external AI.
+Owner approved: merge #33 -> #32 -> #31 -> main and deploy (all new features off by default).

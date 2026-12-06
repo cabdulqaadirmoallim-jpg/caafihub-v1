@@ -31,6 +31,7 @@
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
     {{-- Medicine pack drawings (one per dosage form). Colours come from CSS variables on the <svg>: --pc (pack) and --pl (light). --}}
     <symbol id="pk-tablet" viewBox="0 0 100 100"><rect x="15" y="8" width="70" height="88" rx="8" fill="#fff" stroke="#0d3f8f22"/><path d="M15 16a8 8 0 0 1 8-8h54a8 8 0 0 1 8 8v22H15z" fill="var(--pc)"/><g fill="var(--pl)" stroke="var(--pc)" stroke-width="1.5"><circle cx="32" cy="52" r="5.5"/><circle cx="50" cy="52" r="5.5"/><circle cx="68" cy="52" r="5.5"/><circle cx="32" cy="66" r="5.5"/><circle cx="50" cy="66" r="5.5"/><circle cx="68" cy="66" r="5.5"/><circle cx="32" cy="80" r="5.5"/><circle cx="50" cy="80" r="5.5"/><circle cx="68" cy="80" r="5.5"/></g></symbol>

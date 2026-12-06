@@ -136,14 +136,20 @@
     if (tok) headers.Authorization = 'Bearer ' + tok;
     const opts = { method: method, headers: headers };
     if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      opts.body = JSON.stringify(body);
+      if (typeof FormData !== 'undefined' && body instanceof FormData) {
+        opts.body = body; // file upload: the browser sets the multipart Content-Type itself
+      } else {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
     }
     let res;
     try { res = await env.fetch(path, opts); } catch (e) { throw ApiError(t('err.network'), 0); }
     let data = null;
     try { data = await res.json(); } catch (e) { /* empty or non-JSON body */ }
     if (!res.ok) {
+      // 2FA switched on and this session has not passed it yet: send the user to the 2FA page
+      if (res.status === 403 && data && data.error === MFA_REQUIRED && path.indexOf('/auth/mfa') !== 0) env.redirect('/security');
       if (res.status === 401 && tok) {
         // expired access token: renew once with the refresh token and repeat the request
         if (!retried && path.indexOf('/auth/') !== 0 && await refreshSession()) return api(method, path, body, true);
@@ -154,6 +160,132 @@
     return data;
   }
 
+  // CaafiHub support address (owner, 06 Dec 2026)
+  const SUPPORT_EMAIL = 'caafihub@gmail.com';
+
+  // ---------- assistant (no external AI): work out what a message asks, in Somali or English ----------
+  // Returns { intent, term, orderId }. Answers are built in the page from the user's own data (existing API).
+  const BOT_WORDS = {
+    help: ['hi', 'hello', 'hey', 'salaan', 'salam', 'asc', 'assalamu', 'iska', 'warran', 'nabad', 'help', 'caawi', 'caawimaad', 'menu', 'maxaad', 'start'],
+    rx: ['warqad', 'warqadda', 'warqadaha', 'warqadayda', 'warqaddayda', 'warqadeyda', 'dhakhtar', 'dhakhtarka', 'prescription', 'prescriptions', 'rx'],
+    credit: ['deyn', 'deynta', 'credit', 'owe', 'owed', 'dambe', 'later', 'limit'],
+    stock: ['bakhaar', 'bakhaarka', 'stock', 'kayd', 'kaydka', 'dhacaya', 'dhacay', 'expiry', 'expire', 'expiring', 'expired', 'dhammaanaya', 'dhamaanaya', 'low', 'inventory'],
+    incoming: ['cusub', 'new', 'confirm', 'xaqiiji', 'sugaya', 'waiting'],
+    order: ['order', 'orders', 'dalab', 'dalabka', 'dalabkii', 'dalabkayga', 'dalabkaygu', 'dalabkeyga', 'dalabyada', 'dalabaadka', 'xaggee', 'marayaa', 'track', 'tracking', 'where'],
+    pay: ['pay', 'payment', 'bixin', 'bixiyo', 'bixiyaa', 'bixiyaan', 'lacag', 'lacagta', 'cash', 'evc', 'zaad', 'sahal', 'edahab', 'mobile'],
+    delivery: ['delivery', 'deliver', 'keen', 'keenis', 'keenaa', 'gaarsii', 'gaarsiin', 'gaarsiiya', 'shipping', 'driver', 'darawal'],
+    security: ['2fa', 'koodh', 'code', 'password', 'amni', 'amniga', 'security', 'authenticator'],
+    contact: ['contact', 'support', 'human', 'person', 'qof', 'xiriir', 'taageero', 'taageerada', 'complain', 'cabasho'],
+    find: ['meeqa', 'qiime', 'qiimaha', 'price', 'cost', 'much', 'haysaa', 'haysataan', 'heli', 'available', 'iibsan', 'iibso', 'buy', 'dawo', 'dawada', 'daawo', 'medicine', 'find', 'raadi', 'search', 'supplier'],
+  };
+  const BOT_FILLER = ['ma', 'waa', 'ka', 'la', 'iyo', 'oo', 'ee', 'u', 'ku', 'i', 'aan', 'aad', 'ayaa', 'baa', 'yahay', 'karaa', 'jiraa', 'jirta', 'fadlan', 'maxaa', 'sideen', 'sidee', 'xagee', 'miyaa', 'goorma', 'intee',
+    'the', 'a', 'an', 'of', 'is', 'are', 'do', 'does', 'you', 'have', 'for', 'please', 'me', 'my', 'how', 'what', 'can', 'get', 'any', 'to', 'in', 'it', 'this', 'there'];
+  function normText(v) {
+    return String(v == null ? '' : v).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+      .replace(/[’'`]/g, '').replace(/[^a-z0-9#\s.-]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function assistIntent(text) {
+    const t = normText(text);
+    const words = t.split(' ').filter(Boolean);
+    const has = function (k) { return words.some(function (w) { return BOT_WORDS[k].indexOf(w) >= 0; }); };
+    const idm = t.match(/(?:#\s*|\b(?:order|dalab(?:ka|kii)?)\s+(?:no\.?|number|lambar)?\s*#?\s*)(\d{1,7})\b/);
+    const out = { intent: 'unknown', term: '', orderId: idm ? parseInt(idm[1], 10) : null };
+    if (!words.length) return out;
+    if (out.orderId) { out.intent = 'order'; return out; }
+    const order = ['rx', 'credit', 'stock', 'incoming', 'order', 'pay', 'delivery', 'security', 'contact', 'find', 'help'];
+    // "new orders" before "order"; "pay later" is credit, not payment
+    if (has('incoming') && has('order')) { out.intent = 'incoming'; return out; }
+    if (words.indexOf('later') >= 0 || words.indexOf('dambe') >= 0) { out.intent = 'credit'; return out; }
+    for (let i = 0; i < order.length; i++) {
+      const k = order[i];
+      if (k === 'incoming') continue;
+      if (has(k)) { out.intent = k; break; }
+    }
+    // the medicine words left after removing every keyword and filler word
+    const all = [];
+    Object.keys(BOT_WORDS).forEach(function (k) { Array.prototype.push.apply(all, BOT_WORDS[k]); });
+    const rest = words.filter(function (w) { return all.indexOf(w) < 0 && BOT_FILLER.indexOf(w) < 0 && !/^\d+(mg|ml|g)?$/.test(w); });
+    out.term = rest.join(' ').slice(0, 60);
+    // one to three unknown words, nothing else: people usually just type the medicine name
+    if (out.intent === 'unknown' && rest.length >= 1 && rest.length <= 3 && rest.join('').length >= 3) out.intent = 'find';
+    if (out.intent === 'help' && out.term && rest.length <= 3 && !has('help') && words.length > rest.length + 1) out.intent = 'find';
+    return out;
+  }
+  // business stock that needs attention: expired / near expiry (within `days`) batches, and listings low on sellable stock
+  function stockAlerts(groups, days, low) {
+    const out = { expiring: [], low: [] };
+    (groups || []).forEach(function (g) {
+      let sellable = 0;
+      (g.batches || []).forEach(function (b) {
+        const st = shelfStatus(b.expiry_date, 0);
+        if (st.days <= days && Number(b.qty_on_hand) > 0) out.expiring.push({ name: g.name, strength: g.strength, batch_no: b.batch_no, days: st.days, qty: Number(b.qty_on_hand) });
+        if (st.days >= 0) sellable += Number(b.qty_on_hand) || 0;
+      });
+      if (sellable < Math.max(low, Number(g.min_order_qty) || 0)) out.low.push({ name: g.name, strength: g.strength, qty: sellable });
+    });
+    out.expiring.sort(function (a, b) { return a.days - b.days; });
+    out.low.sort(function (a, b) { return a.qty - b.qty; });
+    return out;
+  }
+
+  // ---------- money held by CaafiHub (mobile money; recorded by an admin from the provider's confirmation) ----------
+  // Commission in whole cents, rounded down, exactly as the server computes it (gross × bps / 10 000).
+  function feeFor(gross, bps) {
+    gross = Math.trunc(Number(gross) || 0); bps = Math.trunc(Number(bps) || 0);
+    return Math.trunc(gross / 10000) * bps + Math.trunc(((gross % 10000) * bps) / 10000);
+  }
+  // What an admin may record next for one order, with the only amount the server will accept.
+  // rec: GET /admin/finance/orders/{id}/reconciliation; order: a row with status, payment_method, total_cents.
+  function moneyPlan(rec, order) {
+    const out = { eligible: false, reason: '', status: (rec && rec.status) || 'unrecorded', actions: [], fee: 0, bps: null };
+    if (!order || order.payment_method !== 'mobile_money') { out.reason = 'not_mobile_money'; return out; }
+    out.eligible = true;
+    const pay = ((rec && rec.entries) || []).filter(function (e) { return e.kind === 'payment'; })[0];
+    if (pay) { out.bps = Number(pay.commission_bps); out.fee = feeFor(pay.amount_cents, pay.commission_bps); }
+    if (order.status !== 'delivered') { out.reason = 'not_delivered'; return out; }
+    if (out.status === 'unrecorded') out.actions.push({ kind: 'payment', amount: Number(order.total_cents) });
+    else if (out.status === 'recorded' && pay) {
+      out.actions.push({ kind: 'settlement', amount: Number(pay.amount_cents) - out.fee });
+      out.actions.push({ kind: 'refund', amount: Number(pay.amount_cents) });
+    }
+    return out;
+  }
+  // A provider transaction reference as the server accepts it (letters, digits and . _ : -, 3-120 characters).
+  function refOk(v) { return /^[A-Za-z0-9][A-Za-z0-9._:-]{2,119}$/.test(String(v == null ? '' : v).trim()); }
+
+  // ---------- two-step sign-in (TOTP via Supabase, proxied by /auth/mfa/*) ----------
+  const MFA_REQUIRED = 'Second factor verification is required';
+  // { enabled, aal, factors }. enabled=false when the server has 2FA switched off. Other errors are thrown.
+  async function mfaState() {
+    try {
+      const r = await api('GET', '/auth/mfa/factors');
+      return { enabled: true, aal: r && r.aal === 'aal2' ? 'aal2' : 'aal1', factors: (r && Array.isArray(r.factors)) ? r.factors : [] };
+    } catch (e) {
+      if (e && e.status === 503 && e.message === 'MFA is not enabled') return { enabled: false, aal: 'aal1', factors: [] };
+      throw e;
+    }
+  }
+  // What the user has to do next: 'off' | 'ok' (passed) | 'challenge' (enter code) | 'enroll' (set up an app first)
+  function mfaNext(s) {
+    if (!s || !s.enabled) return 'off';
+    if (s.aal === 'aal2') return 'ok';
+    const has = (s.factors || []).some(function (f) { return f && f.status === 'verified' && f.factor_type === 'totp'; });
+    return has ? 'challenge' : 'enroll';
+  }
+  function verifiedFactors(s) {
+    return ((s && s.factors) || []).filter(function (f) { return f && f.status === 'verified' && f.factor_type === 'totp'; });
+  }
+  function normCode(v) { return String(v == null ? '' : v).replace(/\D/g, '').slice(0, 6); }
+  function groupSecret(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 '); }
+  // Where to go right after logging in: the 2FA page when it still has to be passed, otherwise the user's home.
+  async function afterLogin(me) {
+    if (me && me.features && me.features.mfa === false) return homeFor(me); // switched off: nothing to ask
+    let s = null;
+    try { s = await mfaState(); } catch (e) { s = null; } // server will still enforce it on every protected call
+    const n = mfaNext(s);
+    return (n === 'enroll' || n === 'challenge') ? '/security' : homeFor(me);
+  }
+
   // Reads the URL fragment Supabase adds to a password-reset link. Returns { token } only for a recovery
   // session; an expired or used link comes back as #error=...&error_code=otp_expired, which gives { token: '' }.
   function recoveryFromHash(hash) {
@@ -161,6 +293,28 @@
     const tok = q.get('access_token') || '';
     const ok = !q.get('error') && q.get('type') === 'recovery' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(tok);
     return { token: ok ? tok : '' };
+  }
+
+  // Download a protected file (e.g. a prescription) with the user's token; returns a Blob. Errors as api().
+  async function fetchFile(path) {
+    const tok = Auth.token();
+    let res;
+    try { res = await env.fetch(path, { method: 'GET', headers: tok ? { Authorization: 'Bearer ' + tok } : {} }); }
+    catch (e) { throw ApiError(t('err.network'), 0); }
+    if (!res.ok) {
+      let data = null;
+      try { data = await res.json(); } catch (e) { /* not JSON */ }
+      throw ApiError((data && data.error) || ('HTTP ' + res.status), res.status);
+    }
+    return res.blob();
+  }
+  // Prescription file check before upload (the server checks again): PDF, JPG or PNG, at most 2 MB.
+  function rxFileProblem(file) {
+    if (!file) return 'rx.err_file';
+    if (['application/pdf', 'image/jpeg', 'image/png'].indexOf(file.type) < 0) return 'rx.err_type';
+    if (file.size > 2 * 1024 * 1024) return 'rx.err_size';
+    if (file.size === 0) return 'rx.err_file';
+    return '';
   }
 
   async function login(email, password) {
@@ -412,6 +566,10 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor, recoveryFromHash: recoveryFromHash,
+    SUPPORT_EMAIL: SUPPORT_EMAIL, normText: normText, assistIntent: assistIntent, stockAlerts: stockAlerts,
+    fetchFile: fetchFile, rxFileProblem: rxFileProblem,
+    feeFor: feeFor, moneyPlan: moneyPlan, refOk: refOk,
+    mfaState: mfaState, mfaNext: mfaNext, verifiedFactors: verifiedFactors, normCode: normCode, groupSecret: groupSecret, afterLogin: afterLogin, MFA_REQUIRED: MFA_REQUIRED,
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,
     groupInventory: groupInventory, debounce: debounce,

@@ -46,6 +46,36 @@ final class PrescriptionController extends Controller
         return response()->json(['authorized' => true]);
     }
 
+    /**
+     * Super Admin: the people of one pharmacy or clinic and their pharmacist authorization, so a pharmacist can be
+     * chosen by name. Readable while the feature is off (enabled tells the screen whether changes are possible).
+     */
+    public function staff(Request $request, string $oid): JsonResponse
+    {
+        $org = DB::table('organizations')->where('id', $oid)->first();
+        if (!$org) {
+            throw new ApiError('organization not found', 404);
+        }
+        $rows = DB::table('users as u')
+            ->leftJoin('pharmacist_authorizations as a', function ($j) {
+                $j->on('a.user_id', '=', 'u.id')->on('a.org_id', '=', 'u.org_id');
+            })
+            ->where('u.org_id', $org->id)->whereIn('u.role', ['owner', 'staff'])->orderBy('u.id')
+            ->select('u.id', 'u.name', 'u.email', 'u.role', 'a.license_reference', 'a.valid_until', 'a.revoked_at')
+            ->get()
+            ->map(function ($r) {
+                $r->authorized = $r->license_reference !== null && $r->revoked_at === null
+                    && (string) $r->valid_until >= now()->toDateString();
+                return $r;
+            });
+        return response()->json([
+            'enabled' => config('caafihub.prescriptions.enabled') === true,
+            'eligible' => $org->org_type === 'retailer' && $org->status === 'verified'
+                && in_array($org->business_kind, ['pharmacy', 'clinic'], true),
+            'staff' => $rows,
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function revokePharmacist(Request $request, string $uid): JsonResponse
     {
         $this->enabled();
@@ -111,15 +141,21 @@ final class PrescriptionController extends Controller
         $this->enabled();
         $org = $request->attributes->get('org');
         $u = $request->attributes->get('user');
-        $q = DB::table('prescription_requests')->select(self::FIELDS);
+        // Names for the screens: the medicine and the selling pharmacy (no buyer identity is added).
+        $q = DB::table('prescription_requests as p')
+            ->join('listings as l', 'l.id', '=', 'p.listing_id')
+            ->join('medicines as m', 'm.id', '=', 'l.medicine_id')
+            ->join('organizations as s', 's.id', '=', 'p.seller_org_id')
+            ->select(array_map(fn ($f) => 'p.' . $f, self::FIELDS))
+            ->addSelect('m.name as medicine_name', 'm.strength', 's.name as seller_name');
         if ($org->org_type === 'customer') {
-            $q->where('buyer_user_id', $u->id)->where('buyer_org_id', $org->id);
+            $q->where('p.buyer_user_id', $u->id)->where('p.buyer_org_id', $org->id);
         } elseif ($this->pharmacist($request)) {
-            $q->where('seller_org_id', $org->id);
+            $q->where('p.seller_org_id', $org->id);
         } else {
             throw new ApiError('Pharmacist is not authorized', 403);
         }
-        return response()->json($q->orderByDesc('id')->limit(100)->get())->header('Cache-Control', 'no-store');
+        return response()->json($q->orderByDesc('p.id')->limit(100)->get())->header('Cache-Control', 'no-store');
     }
 
     public function document(Request $request, string $rid): Response

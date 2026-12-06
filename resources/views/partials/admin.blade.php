@@ -113,6 +113,7 @@
               <td class="num">
                 <button type="button" class="btn pri sm" x-show="o.status !== 'verified'" x-bind:disabled="busy" x-on:click="set(o, 'verified')" x-text="o.status === 'suspended' ? $store.i.t('act.reinstate') : $store.i.t('admin.approve')"></button>
                 <button type="button" class="btn danger sm" x-show="o.status === 'verified'" x-bind:disabled="busy" x-on:click="set(o, 'suspended')" x-text="$store.i.t('act.suspend')"></button>
+                <button type="button" class="btn sm" x-show="o.status === 'verified' && o.org_type === 'retailer'" x-on:click="$dispatch('ch-pharmacists', o)" x-text="$store.i.t('rx.pharmacists')"></button>
               </td>
             </tr>
           </template>
@@ -120,6 +121,8 @@
       </table>
     </div>
   </div>
+
+  @include('partials.rx-pharmacists')
 </section>
 </template>
 
@@ -146,7 +149,7 @@
         <thead><tr>
           <th x-text="$store.i.t('orders.order')"></th><th x-text="$store.i.t('orders.buyer')"></th><th x-text="$store.i.t('orders.seller')"></th>
           <th class="num" x-show="full" x-text="$store.i.t('cart.total')"></th><th x-show="full" x-text="$store.i.t('cart.pay')"></th>
-          <th x-text="$store.i.t('orders.status')"></th><th x-text="$store.i.t('orders.placed_at')"></th>
+          <th x-text="$store.i.t('orders.status')"></th><th x-text="$store.i.t('orders.placed_at')"></th><th x-show="full"></th>
         </tr></thead>
         <tbody>
           <template x-for="o in rows" x-bind:key="o.id">
@@ -160,6 +163,8 @@
               <td><span class="pill" x-bind:class="'st-' + o.status" x-text="$store.i.t('status.' + o.status)"></span>
                 <span class="pill bad" x-show="Number(o.stuck) === 1" x-text="$store.i.t('admin.stuck_pill')"></span></td>
               <td class="nowrap" x-text="o.created_at"></td>
+              <td x-show="full"><button type="button" class="btn sm" x-show="o.payment_method === 'mobile_money'" x-on:click="openMoney(o)">
+                <svg class="ico sm"><use href="#i-wallet"/></svg><span x-text="$store.i.t('fin.money')"></span></button></td>
             </tr>
           </template>
         </tbody>
@@ -168,6 +173,66 @@
     <div class="center" style="margin-top:12px" x-show="more"><button type="button" class="btn ghost" x-bind:disabled="loading" x-on:click="next()" x-text="$store.i.t('admin.more')"></button></div>
   </div>
   <p class="muted small" x-text="$store.i.t('admin.orders_note')"></p>
+
+  {{-- money for one mobile-money order: what CaafiHub received, paid out or refunded --}}
+  <div class="scrim" x-show="money" x-cloak x-on:click.self="money = null" x-on:keydown.escape.window="if (!$store.app.ask) { money = null }">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="money-title">
+      <template x-if="money">
+        <div style="display:contents">
+          <div class="dh">
+            <h3 id="money-title" x-text="$store.i.t('fin.title', { id: money.id })"></h3><span class="sp"></span>
+            <span class="pill" x-bind:class="'fin-' + plan().status" x-text="$store.i.t('fin.st_' + plan().status)"></span>
+            <button type="button" class="icon-btn" x-on:click="money = null" x-bind:aria-label="$store.i.t('common.close')"><svg class="ico"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="db">
+            <p class="muted" x-text="$store.i.t('fin.how')"></p>
+            <p class="alert err" role="alert" x-show="moneyErr" x-text="moneyErr"></p>
+            <p class="muted" x-show="!rec && !moneyErr" x-text="$store.i.t('common.loading')"></p>
+            <template x-if="rec">
+              <div class="stack">
+                <dl class="facts">
+                  <div><dt x-text="$store.i.t('cart.total')"></dt><dd class="price" x-text="$store.i.money(money.total_cents)"></dd></div>
+                  <div><dt x-text="$store.i.t('fin.received')"></dt><dd x-text="$store.i.money(rec.recorded_payment_cents)"></dd></div>
+                  <div x-show="plan().bps !== null"><dt x-text="$store.i.t('fin.commission')"></dt><dd x-text="$store.i.money(rec.commission_cents || plan().fee) + ' (' + (plan().bps / 100) + '%)'"></dd></div>
+                  <div><dt x-text="$store.i.t('fin.paid_out')"></dt><dd x-text="$store.i.money(rec.recorded_settlement_cents)"></dd></div>
+                  <div><dt x-text="$store.i.t('fin.refunded')"></dt><dd x-text="$store.i.money(rec.recorded_refund_cents)"></dd></div>
+                  <div><dt x-text="$store.i.t('fin.held')"></dt><dd><strong x-text="$store.i.money(rec.clearing_balance_cents)"></strong></dd></div>
+                </dl>
+                <p class="alert info" x-show="plan().reason === 'not_delivered'" x-text="$store.i.t('fin.wait_delivery')"></p>
+                <template x-if="plan().actions.length">
+                  <div class="stack">
+                    <label class="field">
+                      <span x-text="$store.i.t('fin.ref')"></span>
+                      <input type="text" maxlength="120" autocomplete="off" spellcheck="false" x-model="moneyRef" placeholder="MP-2026-000123">
+                      <small x-text="$store.i.t('fin.ref_help')"></small>
+                    </label>
+                    <template x-for="a in plan().actions" x-bind:key="a.kind">
+                      <button type="button" class="btn block" x-bind:class="a.kind === 'refund' ? 'danger' : 'pri'" x-bind:disabled="moneyBusy" x-on:click="record(a)"
+                              x-text="$store.i.t('fin.do_' + a.kind) + ' · ' + $store.i.money(a.amount)"></button>
+                    </template>
+                  </div>
+                </template>
+                <template x-if="rec.entries && rec.entries.length">
+                  <div class="tbl-wrap">
+                    <table class="tbl stack-sm">
+                      <thead><tr><th x-text="$store.i.t('admin.when')"></th><th x-text="$store.i.t('fin.kind')"></th><th class="num" x-text="$store.i.t('fin.amount')"></th><th x-text="$store.i.t('fin.ref')"></th></tr></thead>
+                      <tbody>
+                        <template x-for="e in rec.entries" x-bind:key="e.id">
+                          <tr><td class="nowrap" x-text="e.created_at"></td><td x-text="$store.i.t('fin.k_' + e.kind)"></td>
+                            <td class="num" x-text="$store.i.money(e.amount_cents)"></td><td x-text="e.external_reference || '—'"></td></tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+                <p class="muted small" x-text="$store.i.t('fin.not_verified')"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </aside>
+  </div>
 </section>
 </template>
 

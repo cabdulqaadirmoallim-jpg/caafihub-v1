@@ -232,6 +232,11 @@ class AuthController extends Controller
                 'can_sell' => $org ? Trade::canSell($org->org_type) : false,
                 'can_buy'  => $org ? Trade::canBuy($org->org_type) : false,
             ],
+            // which switched features the screens should offer (the server still enforces each one)
+            'features' => [
+                'mfa' => (bool) config('caafihub.mfa.required'),
+                'prescriptions' => config('caafihub.prescriptions.enabled') === true,
+            ],
         ]);
     }
 }

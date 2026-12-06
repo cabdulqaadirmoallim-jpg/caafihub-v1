@@ -106,6 +106,13 @@
                   <span class="pill ok" x-show="detail.paid_at" x-text="$store.i.t('orders.paid')"></span>
                   <span class="pill bad" x-show="!detail.paid_at && detail.status !== 'cancelled' && detail.due_date < today" x-text="$store.i.t('credit.overdue')"></span></dd>
               </div>
+              <div x-show="detail.money && detail.money.status !== 'unrecorded'"><dt x-text="$store.i.t('fin.money')"></dt>
+                <dd><span class="pill" x-bind:class="detail.money ? 'fin-' + detail.money.status : ''" x-text="detail.money ? $store.i.t('fin.party_' + detail.money.status) : ''"></span>
+                  <small class="muted" style="display:block" x-show="detail.role === 'seller' && detail.money && detail.money.status === 'settled'"
+                         x-text="detail.money ? $store.i.t('fin.you_got', { amount: $store.i.money(detail.money.recorded_settlement_cents), fee: $store.i.money(detail.money.commission_cents) }) : ''"></small>
+                  <small class="muted" style="display:block" x-show="detail.role === 'buyer' && detail.money && detail.money.status === 'refunded'"
+                         x-text="detail.money ? $store.i.t('fin.refund_to_you', { amount: $store.i.money(detail.money.recorded_refund_cents) }) : ''"></small></dd>
+              </div>
               <div x-show="detail.delivery_address"><dt x-text="$store.i.t('cart.address')"></dt><dd x-text="detail.delivery_address"></dd></div>
               <div x-show="detail.delivery_phone"><dt x-text="$store.i.t('cart.phone')"></dt><dd><a x-bind:href="'tel:' + (detail.delivery_phone || '').replace(/[ -]/g, '')" x-text="detail.delivery_phone"></a></dd></div>
               <div><dt x-text="$store.i.t('orders.placed_at')"></dt><dd x-text="detail.created_at"></dd></div>
