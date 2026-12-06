@@ -535,8 +535,20 @@ document.addEventListener('alpine:init', function () {
         if (this.pay === 'credit' && !this.creditOk) { app().toast(tr('cart.credit_short'), 'err'); return; }
         this.placing = true;
         try {
+          // price lock: ask the server for the total right now; if it is not what the buyer sees, show it and stop
+          const items = cart.lines().map(function (l) { return { listing_id: l.listing_id, qty: l.qty }; });
+          clearTimeout(this.quoteTimer); this.quoteSeq++;
+          const fresh = await CH.api('POST', '/checkout/quote', { items: items });
+          const shown = this.payTotal;
+          this.quote = fresh;
+          if (fresh.buyer_total_cents !== shown) {
+            app().toast(tr('cart.total_changed', { amount: Alpine.store('i').money(fresh.buyer_total_cents) }), 'err');
+            return;
+          }
           const delivery = { address: this.address, phone: this.phone };
-          const order = await CH.api('POST', '/orders', cart.payload(this.pay, delivery));
+          const body = cart.payload(this.pay, delivery);
+          body.expected_total_cents = fresh.buyer_total_cents; // the server refuses the order if its total differs
+          const order = await CH.api('POST', '/orders', body);
           try { CH.env.cartStorage.setItem('ch.delivery', JSON.stringify(delivery)); } catch (e) { /* ignore */ }
           cart.clear(); this.sync(); this.cartOpen = false;
           this.pay = 'cod';
@@ -546,7 +558,10 @@ document.addEventListener('alpine:init', function () {
           window.dispatchEvent(new CustomEvent('ch-goto', { detail: 'orders' }));
           this.search(); // availability changed
           this.loadLast();
-        } catch (e) { fail(e); this.search(); } finally { this.placing = false; }
+        } catch (e) {
+          if (e.message === 'The total changed. Check the new total and order again.') { this.requote(); }
+          fail(e); this.search();
+        } finally { this.placing = false; }
       },
     };
   });
@@ -897,6 +912,28 @@ document.addEventListener('alpine:init', function () {
     const blank = function () { return { type: null, channel: 'b2c', category: 'prescription', seller: '', pct: '', enabled: true, fee: '', belowOn: false, below: '', first: false, when: 'now', at: '', reason: '' }; };
     return {
       data: null, rev: null, days: 30, log: [], sellers: [], err: '', busy: false, ed: blank(), edErr: '',
+      act: { open: false, reason: '', word: '', err: '' },
+      get active() { return !!(this.data && this.data.activation && this.data.activation.active); },
+      async activate() {
+        const a = this.act; a.err = '';
+        if (!CH.reasonOk(a.reason)) { a.err = tr('fee.err_reason'); return; }
+        if (a.word.trim() !== 'ACTIVATE') { a.err = tr('fee.err_word'); return; }
+        if (!(await ask(tr('fee.q_activate'), { yes: tr('fee.activate'), danger: true }))) return;
+        this.busy = true;
+        try {
+          await CH.api('POST', '/admin/fees/activation', { active: true, confirm: 'ACTIVATE', reason: a.reason.trim() });
+          this.act = { open: false, reason: '', word: '', err: '' };
+          app().toast(tr('fee.activated')); await Promise.all([this.load(), this.loadLog()]); this.preview();
+        } catch (e) { a.err = Alpine.store('i').err(e.message); } finally { this.busy = false; }
+      },
+      async deactivate() {
+        const reason = await ask(tr('fee.q_deactivate'), { input: true, label: tr('fee.reason'), yes: tr('fee.deactivate'), danger: true });
+        if (!reason) return;
+        try {
+          await CH.api('POST', '/admin/fees/activation', { active: false, reason: reason });
+          app().toast(tr('fee.deactivated')); await Promise.all([this.load(), this.loadLog()]); this.preview();
+        } catch (e) { fail(e); }
+      },
       pv: { channel: 'b2c', amount: '12.00', rx: false, seller: '' }, pvr: null, pvErr: '', pvTimer: null,
       channels: ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other'],
       async init() { await Promise.all([this.load(), this.loadRev(), this.loadLog(), this.loadSellers()]); this.preview(); },
@@ -1020,6 +1057,7 @@ document.addEventListener('alpine:init', function () {
           const v = function (x) { return !x ? '—' : (x.enabled ? Alpine.store('i').money(x.fixed_cents) : tr('fee.off')); };
           return tr('fee.ch_' + d.channel) + ' · ' + tr('fee.app_fee') + ': ' + v(d.old) + ' → ' + v(d.new);
         }
+        if (a.action === 'fees.activation') return d.new ? tr('fee.log_on') : tr('fee.log_off');
         return tr('fee.cancelled');
       },
     };

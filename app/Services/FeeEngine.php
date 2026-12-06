@@ -20,6 +20,12 @@ final class FeeEngine
     public const MAX_BPS = 5000;          // 50%: guards against typing 50 for 5%
     public const MAX_APP_FEE_CENTS = 1000;
 
+    /** Master switch: fees apply only after an explicit Super Admin activation (newest fee_activation row). */
+    public static function active(): bool
+    {
+        return (bool) (DB::table('fee_activation')->orderByDesc('id')->value('active') ?? false);
+    }
+
     /** Who is buying decides the channel: customers (B2C), pharmacies, clinics, other businesses. */
     public static function channel(object $buyer): string
     {
@@ -63,8 +69,9 @@ final class FeeEngine
      * @param array<int, array{listing_id:int, amount:int, rx:bool}> $lines goods per listing (qty × unit price)
      * @return array breakdown, ready for lock()
      */
-    public static function compute(object $buyer, int $sellerId, array $lines): array
+    public static function compute(object $buyer, int $sellerId, array $lines, ?bool $active = null): array
     {
+        $active ??= self::active();
         $currency = config('caafihub.currency');
         if (!is_string($currency) || !preg_match('/^[A-Z]{3}$/D', $currency)) {
             throw new ApiError('Fee policy is not configured', 503);
@@ -82,7 +89,7 @@ final class FeeEngine
                 $seller = $r;
             }
         }
-        if ($default === null) {
+        if ($default === null && $active) {
             throw new ApiError('Fee policy is not configured', 503);
         }
 
@@ -90,16 +97,21 @@ final class FeeEngine
         $subtotal = 0;
         $commission = 0;
         foreach ($lines as $l) {
+            $subtotal += (int) $l['amount'];
+            if (!$active) { // fees switched off: nothing is charged
+                $out[] = ['listing_id' => (int) $l['listing_id'], 'amount_cents' => (int) $l['amount'], 'bps' => 0,
+                    'commission_cents' => 0, 'source' => 'inactive', 'rule_id' => null];
+                continue;
+            }
             $rule = $seller ?? ($category[$l['rx'] ? 'prescription' : 'otc'] ?? $default);
             $bps = (int) $rule->bps;
             $fee = self::bpsOf((int) $l['amount'], $bps);
-            $subtotal += (int) $l['amount'];
             $commission += $fee;
             $out[] = ['listing_id' => (int) $l['listing_id'], 'amount_cents' => (int) $l['amount'], 'bps' => $bps,
                 'commission_cents' => $fee, 'source' => $rule->scope, 'rule_id' => (int) $rule->id];
         }
 
-        $pf = self::platformRule(self::feeChannel($channel));
+        $pf = $active ? self::platformRule(self::feeChannel($channel)) : null;
         $appFee = ($pf && $pf->enabled) ? (int) $pf->fixed_cents : 0;
         $exempt = null;
         if ($appFee > 0 && $pf->small_order_below_cents !== null && $subtotal < (int) $pf->small_order_below_cents) {
@@ -116,7 +128,7 @@ final class FeeEngine
             'subtotal_cents' => $subtotal, 'commission_cents' => $commission, 'app_fee_cents' => $appFee,
             'delivery_fee_cents' => 0, 'buyer_total_cents' => $subtotal + $appFee,
             'seller_payout_cents' => $subtotal - $commission, 'app_fee_exemption' => $exempt,
-            'platform_fee_rule_id' => $pf ? (int) $pf->id : null, 'lines' => $out,
+            'platform_fee_rule_id' => $pf ? (int) $pf->id : null, 'lines' => $out, 'fees_active' => $active,
         ];
     }
 

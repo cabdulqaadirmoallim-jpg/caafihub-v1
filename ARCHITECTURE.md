@@ -45,6 +45,13 @@ Blade + Alpine 3 (vendored), shared tested logic in public/assets/js/core.js, So
   (goods + app fee + delivery fee, delivery 0 for now). Orders placed before the engine have no fees.
 - Ledger (mobile money): payment = buyer total; payout = payment - commission - app fee (entries `commission`, `app_fee`); refund = full payment.
   Cash/pay-later orders: the seller collects; commission + app fee are reported as "to collect from sellers" (no automatic collection yet).
+- Activation switch (`fee_activation`, append-only, newest row wins): fees are OFF after deploy. While off, orders carry no commission
+  and no app fee (locked as source `inactive`), the rates stay editable and the admin preview shows what they would be. Only the
+  Super Admin switches fees on: `POST /admin/fees/activation` with `active`, a reason, and the word `ACTIVATE`; audited as
+  `fees.activation`. Switching on or off never changes orders already placed.
+- Price lock: the cart sends `expected_total_cents` (the total the buyer saw, from a fresh quote). `POST /orders` refuses with 409
+  (nothing created, no stock reserved) when the server's total differs, or when fees are added on top of the goods and no expected
+  total was sent. Orders with no fees on top still work without it.
 - The browser never decides money: cart total = `POST /checkout/quote`; admin preview = `POST /admin/fees/preview`; the money panel uses
   the server's `expected` amounts.
 

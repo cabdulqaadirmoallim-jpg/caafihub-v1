@@ -53,7 +53,7 @@ const DYNAMIC = {
   'fin.k_': ['payment', 'commission', 'app_fee', 'settlement', 'refund'],
   'rx.st_': ['pending', 'approved', 'rejected'],
   'fee.ch_': ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other', 'b2b'], 'fee.chd_': ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other'],
-  'fee.why_': ['small_order', 'first_order'], 'fee.src_': ['default', 'category', 'seller'], 'fee.ed_': ['default', 'category', 'seller', 'appfee'],
+  'fee.why_': ['small_order', 'first_order'], 'fee.src_': ['default', 'category', 'seller', 'inactive'], 'fee.ed_': ['default', 'category', 'seller', 'appfee'],
   'fee.cat_': ['prescription', 'otc'],
   'bot.chip_': ['find', 'order', 'pay', 'delivery', 'contact', 'rx', 'incoming', 'stock', 'credit'],
   'bot.faq_': ['pay', 'pay_biz', 'delivery', 'delivery_biz', 'security', 'contact'], 'bot.order_': ['buy', 'sell'],

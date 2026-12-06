@@ -45,7 +45,9 @@ class OrderController extends Controller
             throw new ApiError('delivery_phone must be a valid phone number');
         }
 
-        $oid = OrderService::place($request->attributes->get('org'), $want, $pay, $address, $phone);
+        $expected = array_key_exists('expected_total_cents', $d) && $d['expected_total_cents'] !== null
+            ? Input::toInt($d['expected_total_cents'], 'expected_total_cents', 1) : null;
+        $oid = OrderService::place($request->attributes->get('org'), $want, $pay, $address, $phone, $expected);
         return response()->json(OrderService::toArray($oid, $request->attributes->get('org')), 201);
     }
 

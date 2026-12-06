@@ -58,7 +58,7 @@ final class FeeController extends Controller
         return response()->json(FeeEngine::forRole([
             'currency' => $b['currency'], 'subtotal_cents' => $b['subtotal_cents'], 'app_fee_cents' => $b['app_fee_cents'],
             'delivery_fee_cents' => $b['delivery_fee_cents'], 'buyer_total_cents' => $b['buyer_total_cents'],
-            'app_fee_exemption' => $b['app_fee_exemption'],
+            'app_fee_exemption' => $b['app_fee_exemption'], 'fees_active' => $b['fees_active'],
         ], 'buyer'))->header('Cache-Control', 'no-store');
     }
 
@@ -75,7 +75,10 @@ final class FeeController extends Controller
         foreach (['b2c', 'b2b'] as $ch) {
             $fees[$ch] = FeeEngine::platformRule($ch, $now);
         }
+        $act = DB::table('fee_activation as a')->leftJoin('users as u', 'u.id', '=', 'a.created_by')
+            ->orderByDesc('a.id')->select('a.active', 'a.reason', 'a.created_at', 'u.name as by_name')->first();
         return response()->json([
+            'activation' => $act ? ['active' => (bool) $act->active, 'reason' => $act->reason, 'since' => $act->created_at, 'by' => $act->by_name] : ['active' => false],
             'commission' => array_values(array_filter($current, fn ($r) => $r->bps !== null)),
             'platform_fees' => $fees,
             'scheduled' => [
@@ -219,6 +222,34 @@ final class FeeController extends Controller
         return response()->json(['cancelled' => (int) $id]);
     }
 
+    /**
+     * Super Admin: switch commission and app fees on or off for new orders. Explicit approval: requires the exact
+     * confirmation word and a reason; recorded in the history. Orders already placed keep their locked fees.
+     */
+    public function setActivation(Request $request): JsonResponse
+    {
+        $d = Input::body($request);
+        if (!array_key_exists('active', $d) || !is_bool($d['active'])) {
+            throw new ApiError('active must be true or false', 422);
+        }
+        $active = $d['active'];
+        if ($active && ($d['confirm'] ?? null) !== 'ACTIVATE') {
+            throw new ApiError('confirm with the word ACTIVATE to switch fees on', 422);
+        }
+        $reason = self::reason($d);
+        $admin = $request->attributes->get('user');
+        DB::transaction(function () use ($active, $reason, $admin) {
+            DB::statement('LOCK TABLE fee_activation IN SHARE ROW EXCLUSIVE MODE');
+            $was = FeeEngine::active();
+            if ($was === $active) {
+                throw new ApiError($active ? 'fees are already on' : 'fees are already off', 409);
+            }
+            $id = DB::table('fee_activation')->insertGetId(['active' => $active, 'reason' => $reason, 'created_by' => $admin->id]);
+            AuditLog::record($admin, 'fees.activation', 'fee_activation', (string) $id, ['old' => $was, 'new' => $active, 'reason' => $reason]);
+        });
+        return response()->json(['active' => $active], 201);
+    }
+
     /** Super Admin: what the live preview shows, worked out by the same engine (nothing is saved). */
     public function preview(Request $request): JsonResponse
     {
@@ -234,7 +265,9 @@ final class FeeController extends Controller
         $seller = isset($d['seller_org_id']) && $d['seller_org_id'] !== null ? Input::toInt($d['seller_org_id'], 'seller_org_id', 1) : 0;
         $buyer = (object) ['id' => 0, 'org_type' => match ($channel) { 'b2c' => 'customer', 'b2b_other' => 'wholesaler', default => 'retailer' },
             'business_kind' => $channel === 'b2b_clinic' ? 'clinic' : 'pharmacy'];
-        $b = FeeEngine::compute($buyer, $seller, [['listing_id' => 0, 'amount' => $amount, 'rx' => Input::truthy($d['prescription'] ?? false)]]);
+        // shows the configured rates even while fees are switched off (fees_active says whether they apply now)
+        $b = FeeEngine::compute($buyer, $seller, [['listing_id' => 0, 'amount' => $amount, 'rx' => Input::truthy($d['prescription'] ?? false)]], true);
+        $b['fees_active'] = FeeEngine::active();
         unset($b['lines'][0]['listing_id']);
         $b['revenue_cents'] = $b['commission_cents'] + $b['app_fee_cents'];
         return response()->json($b);

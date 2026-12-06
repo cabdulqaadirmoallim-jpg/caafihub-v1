@@ -36,10 +36,20 @@ class FeeEngineTest extends TestCase
         return $lid;
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // these tests are about the rates: fees switched on (the Super Admin's explicit activation)
+        DB::table('fee_activation')->insert(['active' => true, 'reason' => 'test']);
+    }
+
+    /** like the cart: quote first, then order with the confirmed total */
     private function place(array $h, array $items): array
     {
-        return $this->postJson('/orders', self::DELIVERY + ['payment_method' => 'cod',
-            'items' => array_map(fn ($i) => ['listing_id' => $i[0], 'qty' => $i[1]], $items)], $h)->assertStatus(201)->json();
+        $its = array_map(fn ($i) => ['listing_id' => $i[0], 'qty' => $i[1]], $items);
+        $total = $this->postJson('/checkout/quote', ['items' => $its], $h)->assertStatus(200)->json('buyer_total_cents');
+        return $this->postJson('/orders', self::DELIVERY + ['payment_method' => 'cod', 'items' => $its, 'expected_total_cents' => $total], $h)
+            ->assertStatus(201)->json();
     }
 
     private function admin(): array { return $this->account('admin'); }
@@ -55,7 +65,7 @@ class FeeEngineTest extends TestCase
         // quote = what the order will cost: $12 goods + $0.20 app fee
         $q = $this->postJson('/checkout/quote', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $c)->assertStatus(200)->json();
         $this->assertSame(['currency' => 'USD', 'subtotal_cents' => 1200, 'app_fee_cents' => 20, 'delivery_fee_cents' => 0,
-            'buyer_total_cents' => 1220, 'app_fee_exemption' => null], $q);
+            'buyer_total_cents' => 1220, 'app_fee_exemption' => null, 'fees_active' => true], $q);
 
         $o = $this->place($c, [[$lid, 1]]);
         $this->assertSame(1200, $o['total_cents']);                 // order total stays the goods
@@ -217,5 +227,68 @@ class FeeEngineTest extends TestCase
         $this->assertSame(80, $r['collection']['to_collect_cents']);    // cash on delivery: the pharmacy holds it
         $this->assertContains($this->getJson('/admin/revenue?days=0', $a)->status(), [400, 422]);
         unset($o2);
+    }
+
+    public function test_fees_are_off_until_the_super_admin_switches_them_on(): void
+    {
+        DB::table('fee_activation')->insert(['active' => false, 'reason' => 'back to the deploy default']);
+        $ph = $this->org('retailer', 'pharmacy');
+        $lid = $this->listing($ph, 1200);
+        $c = $this->account('owner', $this->org('customer'));
+        $p = $this->account('owner', $ph);
+        $a = $this->admin();
+
+        $q = $this->postJson('/checkout/quote', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $c)->json();
+        $this->assertSame([0, 1200, false], [$q['app_fee_cents'], $q['buyer_total_cents'], $q['fees_active']]);
+        $o = $this->postJson('/orders', self::DELIVERY + ['items' => [['listing_id' => $lid, 'qty' => 1]]], $c)->assertStatus(201)->json(); // no fee: no confirmation needed
+        $this->assertSame([0, 1200], [$this->getJson('/orders/' . $o['id'], $p)->json('fees.commission_cents'), $o['fees']['buyer_total_cents']]);
+        $pv = $this->postJson('/admin/fees/preview', ['channel' => 'b2c', 'subtotal_cents' => 1200], $a)->json();
+        $this->assertSame([60, 20, false], [$pv['commission_cents'], $pv['app_fee_cents'], $pv['fees_active']]); // rates ready, not applied
+        $this->assertFalse($this->getJson('/admin/fees', $a)->json('activation.active'));
+
+        // explicit approval: the confirmation word and a reason; only the Super Admin
+        $this->postJson('/admin/fees/activation', ['active' => true, 'reason' => 'go live'], $a)->assertStatus(422);
+        $this->postJson('/admin/fees/activation', ['active' => true, 'confirm' => 'ACTIVATE'], $a)->assertStatus(422);
+        $this->postJson('/admin/fees/activation', ['active' => 'yes', 'confirm' => 'ACTIVATE', 'reason' => 'x'], $a)->assertStatus(422);
+        foreach ([$this->account('admin_reviewer'), $this->account('admin_support'), $p, $c] as $h) {
+            $this->postJson('/admin/fees/activation', ['active' => true, 'confirm' => 'ACTIVATE', 'reason' => 'x'], $h)->assertStatus(403);
+        }
+        $this->postJson('/admin/fees/activation', ['active' => true, 'confirm' => 'ACTIVATE', 'reason' => 'Owner approved 06 Dec'], $a)->assertStatus(201);
+        $this->postJson('/admin/fees/activation', ['active' => true, 'confirm' => 'ACTIVATE', 'reason' => 'again'], $a)->assertStatus(409);
+        $this->assertTrue($this->getJson('/admin/fees', $a)->json('activation.active'));
+        $this->assertSame(1220, $this->postJson('/checkout/quote', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $c)->json('buyer_total_cents'));
+        $this->assertSame(0, $this->getJson('/orders/' . $o['id'], $p)->json('fees.commission_cents')); // earlier order unchanged
+        $log = $this->getJson('/admin/fees/audit-log', $a)->json('0');
+        $this->assertSame(['fees.activation', false, true, 'Owner approved 06 Dec'], [$log['action'], $log['details']['old'], $log['details']['new'], $log['details']['reason']]);
+        $this->postJson('/admin/fees/activation', ['active' => false, 'reason' => 'pause'], $a)->assertStatus(201);
+        $this->assertSame(1200, $this->postJson('/checkout/quote', ['items' => [['listing_id' => $lid, 'qty' => 1]]], $c)->json('buyer_total_cents'));
+    }
+
+    public function test_the_order_is_refused_if_the_total_is_not_the_one_the_buyer_saw(): void
+    {
+        $ph = $this->org('retailer', 'pharmacy');
+        $lid = $this->listing($ph, 1200);
+        $c = $this->account('owner', $this->org('customer'));
+        $items = ['items' => [['listing_id' => $lid, 'qty' => 1]]];
+        $seen = $this->postJson('/checkout/quote', $items, $c)->json('buyer_total_cents'); // 1220
+        $stock = fn () => (int) DB::table('batches')->where('listing_id', $lid)->value('qty_on_hand');
+        $before = $stock();
+
+        // the fee changes after the customer saw the total
+        $this->postJson('/admin/fees/app-fee', ['channel' => 'b2c', 'enabled' => true, 'fixed_cents' => 50, 'small_order_below_cents' => 300, 'reason' => 'x'], $this->admin())->assertStatus(201);
+        $this->postJson('/orders', self::DELIVERY + $items + ['expected_total_cents' => $seen], $c)->assertStatus(409)
+            ->assertJsonPath('error', 'The total changed. Check the new total and order again.');
+        // with fees on top of the goods, an order without the confirmed total is refused too
+        $this->postJson('/orders', self::DELIVERY + $items, $c)->assertStatus(409);
+        // the price of the goods changes
+        $this->assertSame(0, DB::table('orders')->count());
+        $this->assertSame($before, $stock());                    // nothing reserved
+        $new = $this->postJson('/checkout/quote', $items, $c)->json('buyer_total_cents');
+        $this->assertSame(1250, $new);
+        $this->postJson('/orders', self::DELIVERY + $items + ['expected_total_cents' => $new], $c)->assertStatus(201);
+        DB::table('listings')->where('id', $lid)->update(['unit_price_cents' => 1300]);
+        $this->postJson('/orders', self::DELIVERY + $items + ['expected_total_cents' => $new], $c)->assertStatus(409);
+        $this->assertSame(1, DB::table('orders')->count());
+        $this->postJson('/orders', self::DELIVERY + $items + ['expected_total_cents' => 'abc'], $c)->assertStatus(400);
     }
 }
