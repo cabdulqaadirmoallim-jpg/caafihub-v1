@@ -28,6 +28,9 @@ Live Railway deployment, live Supabase auth, real payment gateways, full browser
 - NOT RUN: live Supabase 2FA, real mobile-money reconciliation, staging (owner chose local testing).
 ## Run — 2026-12-06 ~02:30 UTC | feat/claude-assistant (on #32) | local | Claude
 - node 45 passed; phpunit 83 OK. Chat helper browser run (e2e_bot.py): 41/41 at 1280×860 and 390×844 (customer, pharmacy, wholesaler has none), no HTTP ≥ 400, no page errors.
+## Run — 2026-12-06 ~08:30 UTC | feat/claude-fee-engine (base 22e6a95) | local (CI on the PR) | Claude
+- phpunit: OK (92 tests). node: 46 passed. New: FeeEngineTest (7), FinanceApiTest updated for locked fees (+2), contract test covers all fee routes.
+- Browser: fees 40/40 (cart quote, buyer/seller breakdown, Super Admin tab: change, validation, schedule + cancel, seller rate + preview, money panel); regression 108/108, chat helper 43/43, 2FA/money/prescriptions 88/88 (money amounts updated to locked fees). Laptop + phone, no HTTP >= 500.
 ## New run template
 Date UTC | commit SHA | branch | PR | CI URL | commands | passed/failed/skipped | failures | environment | reviewer.
 Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never production credentials.

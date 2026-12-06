@@ -31,3 +31,20 @@ The UI must supply a reason before offering suspension and handle the Reviewer/S
 
 ## UI
 Blade + Alpine 3 (vendored), shared tested logic in public/assets/js/core.js, Somali/English dictionary in i18n.js (parity enforced by tests/js). Customer = storefront layout (layouts/store); businesses and admin = sidebar workspace (layouts/dash). Fonts self-hosted; CSP allows only this origin.
+
+## Commission & fees (fee engine, Dec 2026)
+- Rules are append-only versions with `effective_from` (scheduled changes) and a required reason; the newest version in effect wins.
+  `commission_rules`: scope `default` (per channel: b2c, b2b_pharmacy, b2b_clinic, b2b_other), `category` (prescription / otc, per
+  channel) and `seller` (one seller org, all channels; replaces the spec's separate seller_fee_overrides). `platform_fee_rules`: app fee
+  per channel (b2c customers / b2b businesses) with the exemptions (small order below an amount, first order free) as columns
+  (replaces the spec's separate fee_exemptions). Fee changes are audited in the existing `admin_audit_log` (`fees.*`, old + new + reason).
+- Channel = who buys: customer -> b2c; retailer -> b2b_pharmacy or b2b_clinic (business_kind); wholesaler/distributor buying -> b2b_other.
+- Commission per order line: seller rule -> category rule -> default; each line rounded down to the cent. App fee once per order.
+- Fee locking: `order_fee_breakdowns` is written in the same transaction that places the order; never recalculated.
+  `orders.total_cents` stays the goods subtotal (pay later and stock logic unchanged); the buyer pays `buyer_total_cents`
+  (goods + app fee + delivery fee, delivery 0 for now). Orders placed before the engine have no fees.
+- Ledger (mobile money): payment = buyer total; payout = payment - commission - app fee (entries `commission`, `app_fee`); refund = full payment.
+  Cash/pay-later orders: the seller collects; commission + app fee are reported as "to collect from sellers" (no automatic collection yet).
+- The browser never decides money: cart total = `POST /checkout/quote`; admin preview = `POST /admin/fees/preview`; the money panel uses
+  the server's `expected` amounts.
+

@@ -336,3 +336,10 @@ body:has(.bot-fab) { padding-bottom: 84px; } /* the round button never covers th
 .bot-chips .chip { background: var(--bg); color: var(--blue); border: 1px solid var(--line); font-weight: 600; }
 .bot-chips .chip:hover { background: var(--soft); }
 @media (prefers-color-scheme: dark) { .bot-chips .chip { color: var(--blue2); } }
+/* commission & fees */
+.fee-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.fee-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.fee-row:first-of-type { border-top: 0; }
+.fee-big { font-size: 20px; font-weight: 800; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.fee-lines { display: grid; gap: 4px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px dashed var(--line); font-size: 15px; }
+@media (max-width: 640px) { .fee-row { flex-wrap: wrap; } .fee-row .grow { flex-basis: 100%; } }

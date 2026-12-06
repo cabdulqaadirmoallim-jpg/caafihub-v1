@@ -193,7 +193,8 @@
                 <dl class="facts">
                   <div><dt x-text="$store.i.t('cart.total')"></dt><dd class="price" x-text="$store.i.money(money.total_cents)"></dd></div>
                   <div><dt x-text="$store.i.t('fin.received')"></dt><dd x-text="$store.i.money(rec.recorded_payment_cents)"></dd></div>
-                  <div x-show="plan().bps !== null"><dt x-text="$store.i.t('fin.commission')"></dt><dd x-text="$store.i.money(rec.commission_cents || plan().fee) + ' (' + (plan().bps / 100) + '%)'"></dd></div>
+                  <div x-show="rec.fees"><dt x-text="$store.i.t('fin.commission')"></dt><dd x-text="rec.fees ? $store.i.money(rec.fees.commission_cents) : ''"></dd></div>
+                  <div x-show="rec.fees && rec.fees.app_fee_cents > 0"><dt x-text="$store.i.t('fee.app_fee')"></dt><dd x-text="rec.fees ? $store.i.money(rec.fees.app_fee_cents) : ''"></dd></div>
                   <div><dt x-text="$store.i.t('fin.paid_out')"></dt><dd x-text="$store.i.money(rec.recorded_settlement_cents)"></dd></div>
                   <div><dt x-text="$store.i.t('fin.refunded')"></dt><dd x-text="$store.i.money(rec.recorded_refund_cents)"></dd></div>
                   <div><dt x-text="$store.i.t('fin.held')"></dt><dd><strong x-text="$store.i.money(rec.clearing_balance_cents)"></strong></dd></div>

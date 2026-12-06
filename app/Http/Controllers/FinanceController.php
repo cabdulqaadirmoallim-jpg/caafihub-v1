@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\FeeEngine;
 use App\Services\OrderService;
 use App\Support\ApiError;
 use App\Support\AuditLog;
@@ -60,32 +61,37 @@ final class FinanceController extends Controller
                 }
                 $amount = (int) $data['amount_cents'];
                 $payment = $rows->get('payment');
+                // the fees locked on the order when it was placed (orders from before the fee engine: none)
+                $fees = FeeEngine::forOrder($order);
                 if ($kind === 'payment') {
-                    $configured = config('caafihub.finance.commission_bps');
-                    $bps = filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 9999]]);
                     $currency = config('caafihub.currency');
-                    if ($configured === null || $configured === '' || $bps === false || !is_string($currency)
-                        || !preg_match('/^[A-Z]{3}$/D', $currency)) {
+                    if (!is_string($currency) || !preg_match('/^[A-Z]{3}$/D', $currency) || ($fees['locked'] && $fees['currency'] !== $currency)) {
                         throw new ApiError('Financial policy is not configured', 503);
                     }
-                    if ($amount !== (int) $order->total_cents || $data['currency'] !== $currency || $order->paid_at !== null) {
+                    // the customer pays goods + app fee (+ delivery when it exists) to CaafiHub
+                    if ($amount !== $fees['buyer_total_cents'] || $data['currency'] !== $currency || $order->paid_at !== null) {
                         throw new ApiError('Financial operation conflicts with existing records', 409);
                     }
+                    $bps = $fees['subtotal_cents'] > 0 ? min(9999, intdiv($fees['commission_cents'] * 10000, $fees['subtotal_cents'])) : 0;
                 } else {
-                    if (!$payment || $rows->has('refund') || $rows->has('settlement') || $rows->has('commission')) {
+                    if (!$payment || $rows->has('refund') || $rows->has('settlement') || $rows->has('commission') || $rows->has('app_fee')) {
                         throw new ApiError('Financial operation conflicts with existing records', 409);
                     }
                     $bps = (int) $payment->commission_bps;
                     $currency = $payment->currency;
                     $gross = (int) $payment->amount_cents;
-                    // Integer arithmetic without overflowing gross * bps.
-                    $fee = intdiv($gross, 10000) * $bps + intdiv(($gross % 10000) * $bps, 10000);
-                    $expected = $kind === 'refund' ? $gross : $gross - $fee;
-                    if ($amount !== $expected || $data['currency'] !== $currency) {
+                    // payout = what was paid minus CaafiHub's commission and app fee; a refund returns everything
+                    $expected = $kind === 'refund' ? $gross : $gross - $fees['commission_cents'] - $fees['app_fee_cents'];
+                    if ($amount !== $expected || $expected <= 0 || $data['currency'] !== $currency) {
                         throw new ApiError('Financial operation conflicts with existing records', 409);
                     }
-                    if ($kind === 'settlement' && $fee > 0) {
-                        self::append($oid, (int) $admin->id, 'commission', $fee, $currency, $bps, null);
+                    if ($kind === 'settlement') {
+                        if ($fees['commission_cents'] > 0) {
+                            self::append($oid, (int) $admin->id, 'commission', $fees['commission_cents'], $currency, $bps, null);
+                        }
+                        if ($fees['app_fee_cents'] > 0) {
+                            self::append($oid, (int) $admin->id, 'app_fee', $fees['app_fee_cents'], $currency, $bps, null);
+                        }
                     }
                 }
                 $id = self::append($oid, (int) $admin->id, $kind, $amount, $currency, $bps, $data['external_reference']);
@@ -106,6 +112,7 @@ final class FinanceController extends Controller
         [$debit, $credit] = match ($kind) {
             'payment' => ['platform_clearing', 'seller_payable'],
             'commission' => ['seller_payable', 'commission_revenue'],
+            'app_fee' => ['seller_payable', 'app_fee_revenue'],
             default => ['seller_payable', 'platform_clearing'],
         };
         return DB::table('financial_entries')->insertGetId([
@@ -120,7 +127,10 @@ final class FinanceController extends Controller
         if (!DB::table('orders')->where('id', $oid)->exists()) {
             throw new ApiError('order not found', 404);
         }
+        $order = DB::table('orders')->where('id', $oid)->first();
         return response()->json(self::summary((int) $oid) + [
+            'fees' => FeeEngine::forOrder($order),
+            'expected' => self::expected((int) $oid, $order),
             'entries' => DB::table('financial_entries')->where('order_id', $oid)->orderBy('id')->get(),
             'external_reconciliation' => 'not_verified',
         ]);
@@ -132,7 +142,26 @@ final class FinanceController extends Controller
         if (!$order || !OrderService::role($order, $request->attributes->get('org'))) {
             throw new ApiError('order not found', 404);
         }
-        return response()->json(self::summary((int) $oid));
+        $sum = self::summary((int) $oid);
+        if (OrderService::role($order, $request->attributes->get('org')) === 'buyer') {
+            // the buyer sees what was paid and refunded, not the seller's commission or payout
+            $sum = array_intersect_key($sum, array_flip(['order_id', 'currency', 'recorded_payment_cents', 'recorded_refund_cents', 'status', 'mode']));
+        }
+        return response()->json($sum);
+    }
+
+    /** The only amounts the server will accept next, for the admin screen (it never works money out itself). */
+    private static function expected(int $oid, object $order): array
+    {
+        $rows = DB::table('financial_entries')->where('order_id', $oid)->get()->keyBy('kind');
+        $fees = FeeEngine::forOrder($order);
+        $pay = $rows->get('payment');
+        $done = $rows->has('refund') || $rows->has('settlement');
+        return [
+            'payment_cents' => $pay ? null : $fees['buyer_total_cents'],
+            'settlement_cents' => ($pay && !$done) ? (int) $pay->amount_cents - $fees['commission_cents'] - $fees['app_fee_cents'] : null,
+            'refund_cents' => ($pay && !$done) ? (int) $pay->amount_cents : null,
+        ];
     }
 
     private static function summary(int $oid): array
@@ -142,12 +171,13 @@ final class FinanceController extends Controller
         $paid = $amount('payment');
         $refund = $amount('refund');
         $fee = $amount('commission');
+        $appFee = $amount('app_fee');
         $settled = $amount('settlement');
         return [
             'order_id' => $oid, 'currency' => $rows->get('payment')->currency ?? null,
             'recorded_payment_cents' => $paid, 'recorded_refund_cents' => $refund,
-            'commission_cents' => $fee, 'recorded_settlement_cents' => $settled,
-            'seller_payable_cents' => $paid - $refund - $fee - $settled,
+            'commission_cents' => $fee, 'app_fee_cents' => $appFee, 'recorded_settlement_cents' => $settled,
+            'seller_payable_cents' => $paid - $refund - $fee - $appFee - $settled,
             'clearing_balance_cents' => $paid - $refund - $settled,
             'status' => $refund ? 'refunded' : ($settled ? 'settled' : ($paid ? 'recorded' : 'unrecorded')),
             'mode' => 'manual_external_confirmation',

@@ -50,8 +50,11 @@ const DYNAMIC = {
   'form.': ['tablet', 'capsule', 'syrup', 'sachet', 'inhaler', 'injection'], 'admin.done_': ['verified', 'suspended'], 'admin.scope_': ['super', 'reviewer', 'support'],
   'fin.st_': ['unrecorded', 'recorded', 'settled', 'refunded'], 'fin.party_': ['recorded', 'settled', 'refunded'],
   'fin.do_': ['payment', 'settlement', 'refund'], 'fin.confirm_': ['payment', 'settlement', 'refund'],
-  'fin.k_': ['payment', 'commission', 'settlement', 'refund'],
+  'fin.k_': ['payment', 'commission', 'app_fee', 'settlement', 'refund'],
   'rx.st_': ['pending', 'approved', 'rejected'],
+  'fee.ch_': ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other', 'b2b'], 'fee.chd_': ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other'],
+  'fee.why_': ['small_order', 'first_order'], 'fee.src_': ['default', 'category', 'seller'], 'fee.ed_': ['default', 'category', 'seller', 'appfee'],
+  'fee.cat_': ['prescription', 'otc'],
   'bot.chip_': ['find', 'order', 'pay', 'delivery', 'contact', 'rx', 'incoming', 'stock', 'credit'],
   'bot.faq_': ['pay', 'pay_biz', 'delivery', 'delivery_biz', 'security', 'contact'], 'bot.order_': ['buy', 'sell'],
 };
@@ -145,7 +148,8 @@ test('every dashboard tab has a panel and pages stay inside their role', () => {
   for (const f of views.filter((v) => v.includes('/dash/'))) {
     const s = read(f);
     const tabs = [...s.matchAll(/'id' => '(\w+)'/g)].map((m) => m[1]);
-    const inc = s + (s.includes("partials.admin") ? read(join(root, 'resources/views/partials/admin.blade.php')) : '');
+    // the page plus every partial it includes
+    const inc = s + [...s.matchAll(/@include\('partials\.([\w-]+)'\)/g)].map((m) => read(join(root, 'resources/views/partials/' + m[1] + '.blade.php'))).join('');
     for (const t of tabs) assert.ok(inc.includes(`tab === '${t}'`), `${f}: tab ${t} has no panel`);
   }
 });

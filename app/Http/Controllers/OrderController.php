@@ -46,18 +46,20 @@ class OrderController extends Controller
         }
 
         $oid = OrderService::place($request->attributes->get('org'), $want, $pay, $address, $phone);
-        return response()->json(OrderService::toArray($oid), 201);
+        return response()->json(OrderService::toArray($oid, $request->attributes->get('org')), 201);
     }
 
     public function index(Request $request): JsonResponse
     {
         $org = $request->attributes->get('org');
         $rows = DB::select(
-            "SELECT o.id, o.status, o.total_cents, o.created_at, o.payment_method, o.due_date, o.paid_at, "
+            "SELECT o.id, o.status, o.total_cents, COALESCE(f.buyer_total_cents, o.total_cents) AS buyer_total_cents, "
+            . "o.created_at, o.payment_method, o.due_date, o.paid_at, "
             . "CASE WHEN o.buyer_org_id=? THEN 'buyer' ELSE 'seller' END AS my_role, "
             . 'b.name AS buyer_name, s.name AS seller_name FROM orders o '
             . 'JOIN organizations b ON b.id=o.buyer_org_id '
             . 'JOIN organizations s ON s.id=o.seller_org_id '
+            . 'LEFT JOIN order_fee_breakdowns f ON f.order_id=o.id '
             . 'WHERE o.buyer_org_id=? OR o.seller_org_id=? ORDER BY o.id DESC LIMIT 200',
             [$org->id, $org->id, $org->id]
         );
@@ -123,7 +125,7 @@ class OrderController extends Controller
             throw new ApiError('driver_phone must be a valid phone number');
         }
         OrderService::assignDriver((int) $oid, $request->attributes->get('org'), $name, $phone);
-        return response()->json(OrderService::toArray((int) $oid));
+        return response()->json(OrderService::toArray((int) $oid, $request->attributes->get('org')));
     }
 
     /** The seller records that a credit (pay later) order has been paid. */
@@ -150,7 +152,7 @@ class OrderController extends Controller
             }
             DB::update("UPDATE orders SET paid_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') WHERE id=?", [(int) $oid]);
         });
-        return response()->json(OrderService::toArray((int) $oid));
+        return response()->json(OrderService::toArray((int) $oid, $request->attributes->get('org')));
     }
 
     public function show(Request $request, string $oid): JsonResponse
@@ -159,13 +161,13 @@ class OrderController extends Controller
         if (!$o || !OrderService::role($o, $request->attributes->get('org'))) {
             throw new ApiError('order not found', 404);
         }
-        return response()->json(OrderService::toArray((int) $oid));
+        return response()->json(OrderService::toArray((int) $oid, $request->attributes->get('org')));
     }
 
     public function status(Request $request, string $oid): JsonResponse
     {
         $new = Input::body($request)['status'] ?? null;
         OrderService::changeStatus((int) $oid, $new, $request->attributes->get('org'));
-        return response()->json(OrderService::toArray((int) $oid));
+        return response()->json(OrderService::toArray((int) $oid, $request->attributes->get('org')));
     }
 }
