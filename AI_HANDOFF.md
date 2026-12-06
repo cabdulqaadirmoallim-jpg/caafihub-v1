@@ -181,3 +181,21 @@ Owner decisions (06 Dec, chat):
   authorisation with licence number + expiry). Prescriptions stay switched off until the owner turns them on.
 - Not answered yet: 2FA recovery procedure, AI for the chat helper -> 2FA stays off; helper stays without external AI.
 Owner approved: merge #33 -> #32 -> #31 -> main and deploy (all new features off by default).
+
+## 2026-12-06 08:30 UTC | Claude | T15 | feat/claude-fee-engine | base 22e6a95 | PR: see GitHub
+Owner request (06 Dec): build the "Commission & Fee Management" spec (pasted plan) in CaafiHub V1. Built in the existing Blade/Alpine
+stack (the spec says React; React was removed on the owner's instruction). Finance is ChatGPT/Codex's area: please review.
+- Migration 2026_12_07_000000_create_fee_engine: commission_rules, platform_fee_rules (append-only versions), order_fee_breakdowns
+  (locked per order), ledger kind 'app_fee'. V1 defaults seeded: 5% customers, 2% pharmacies buying, 2% clinics buying,
+  0% other B2B (not in the spec), $0.20 customer app fee free under $3, first order free off, business app fee off.
+- FeeEngine service; OrderService::place locks fees; OrderService::toArray adds `fees` (buyer never sees commission/payout);
+  GET /orders adds buyer_total_cents; POST /checkout/quote; Super Admin: GET /admin/fees, POST /admin/fees/commission,
+  POST /admin/fees/app-fee, DELETE /admin/fees/{commission|app-fee}/{id} (only not-yet-started), POST /admin/fees/preview,
+  GET /admin/fees/audit-log, GET /admin/revenue.
+- FinanceController (#28) now uses the locked fees instead of CAAFIHUB_COMMISSION_BPS (no longer read): payment = buyer total,
+  payout = payment - commission - app fee, refund = full payment; reconciliation returns `fees` + `expected`;
+  /orders/{id}/finance hides commission/payout from the buyer. FinanceApiTest rewritten accordingly (+2 tests).
+- Not built (owner to decide): delivery fee (who sets it, who gets it), promotional discounts, a full product category list
+  (category rules use prescription / non-prescription for now), multi-seller checkout (cart is one seller per order), automatic
+  collection of commission/app fee on cash and pay-later orders (reported as "to collect from sellers").
+Deploy note: once deployed, new orders immediately carry the V1 defaults (5% / 2% / $0.20). Approval needed: merge + deploy.

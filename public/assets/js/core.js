@@ -243,6 +243,14 @@
     const pay = ((rec && rec.entries) || []).filter(function (e) { return e.kind === 'payment'; })[0];
     if (pay) { out.bps = Number(pay.commission_bps); out.fee = feeFor(pay.amount_cents, pay.commission_bps); }
     if (order.status !== 'delivered') { out.reason = 'not_delivered'; return out; }
+    // the server lists the only amounts it will accept next (fees locked on the order); use them when present
+    const ex = rec && rec.expected;
+    if (ex) {
+      if (ex.payment_cents != null) out.actions.push({ kind: 'payment', amount: Number(ex.payment_cents) });
+      if (ex.settlement_cents != null) out.actions.push({ kind: 'settlement', amount: Number(ex.settlement_cents) });
+      if (ex.refund_cents != null) out.actions.push({ kind: 'refund', amount: Number(ex.refund_cents) });
+      return out;
+    }
     if (out.status === 'unrecorded') out.actions.push({ kind: 'payment', amount: Number(order.total_cents) });
     else if (out.status === 'recorded' && pay) {
       out.actions.push({ kind: 'settlement', amount: Number(pay.amount_cents) - out.fee });
@@ -250,6 +258,21 @@
     }
     return out;
   }
+  // "5" or "2.5" (%) -> 500 / 250 basis points; null when not a percentage the server accepts (0-50%, up to 2 decimals)
+  function pctToBps(v) {
+    const t = String(v == null ? '' : v).trim().replace(',', '.');
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return null;
+    const bps = Math.round(parseFloat(t) * 100);
+    return bps >= 0 && bps <= 5000 ? bps : null;
+  }
+  function bpsToPct(b) { const n = Number(b) / 100; return (Math.round(n * 100) / 100).toString(); }
+  // "$0.20" / "0.2" -> 20 cents; null when invalid (0 - 10.00)
+  function moneyToCents(v) {
+    const t = String(v == null ? '' : v).trim().replace(/^\$/, '').replace(',', '.');
+    if (!/^\d{1,4}(\.\d{1,2})?$/.test(t)) return null;
+    return Math.round(parseFloat(t) * 100);
+  }
+
   // A provider transaction reference as the server accepts it (letters, digits and . _ : -, 3-120 characters).
   function refOk(v) { return /^[A-Za-z0-9][A-Za-z0-9._:-]{2,119}$/.test(String(v == null ? '' : v).trim()); }
 
@@ -338,7 +361,7 @@
   function adminScope(role) { return ADMIN_ROLES[role] || null; }
   // admin pages each scope can open, in menu order (first = landing page); mirrors the API's route scopes
   const ADMIN_TABS = {
-    super: ['overview', 'review', 'orgs', 'orders', 'risk', 'trade', 'medicines', 'log'],
+    super: ['overview', 'review', 'orgs', 'orders', 'fees', 'risk', 'trade', 'medicines', 'log'],
     reviewer: ['review'],
     support: ['orders'],
   };
@@ -568,7 +591,7 @@
     ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor, recoveryFromHash: recoveryFromHash,
     SUPPORT_EMAIL: SUPPORT_EMAIL, normText: normText, assistIntent: assistIntent, stockAlerts: stockAlerts,
     fetchFile: fetchFile, rxFileProblem: rxFileProblem,
-    feeFor: feeFor, moneyPlan: moneyPlan, refOk: refOk,
+    feeFor: feeFor, moneyPlan: moneyPlan, refOk: refOk, pctToBps: pctToBps, bpsToPct: bpsToPct, moneyToCents: moneyToCents,
     mfaState: mfaState, mfaNext: mfaNext, verifiedFactors: verifiedFactors, normCode: normCode, groupSecret: groupSecret, afterLogin: afterLogin, MFA_REQUIRED: MFA_REQUIRED,
     money: money, toCents: toCents, passwordStrength: passwordStrength, isEmail: isEmail, deliveryOk: deliveryOk, placeOk: placeOk, phoneOk: phoneOk, shortTime: shortTime, shelfStatus: shelfStatus,
     createCart: createCart, TRANSITIONS: TRANSITIONS, actionsFor: actionsFor, roleIn: roleIn,

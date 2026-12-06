@@ -41,7 +41,7 @@
           <span class="pill" x-show="both" x-text="$store.i.t('role.' + o.my_role)"></span>
           <span class="pill" x-bind:class="'st-' + o.status" x-text="$store.i.t('status.' + o.status)"></span>
           <span class="pill bad" x-show="o.payment_method === 'credit' && !o.paid_at && o.status !== 'cancelled' && o.due_date < today" x-text="$store.i.t('credit.overdue')"></span>
-          <strong class="price" x-text="$store.i.money(o.total_cents)"></strong>
+          <strong class="price" x-text="$store.i.money(o.my_role === 'buyer' && o.buyer_total_cents ? o.buyer_total_cents : o.total_cents)"></strong>
         </div>
         <ol class="track" x-show="o.status !== 'cancelled'" x-bind:aria-label="$store.i.t('orders.progress')">
           <template x-for="(s, i) in steps" x-bind:key="s">
@@ -132,7 +132,23 @@
                 </tbody>
               </table>
             </div>
-            <div class="row between"><span x-text="$store.i.t('cart.total')"></span><strong class="price lg" x-text="$store.i.money(detail.total_cents)"></strong></div>
+            <template x-if="detail.fees && detail.fees.locked">
+              <div class="fee-lines">
+                <div class="row between"><span x-text="$store.i.t('fee.goods')"></span><span x-text="$store.i.money(detail.fees.subtotal_cents)"></span></div>
+                <div class="row between" x-show="detail.fees.app_fee_cents > 0 || detail.fees.app_fee_exemption"><span x-text="$store.i.t('fee.app_fee')"></span>
+                  <span x-text="detail.fees.app_fee_exemption ? $store.i.t('fee.free') : $store.i.money(detail.fees.app_fee_cents)"></span></div>
+                <template x-if="detail.role === 'seller'">
+                  <div class="stack tight">
+                    <div class="row between"><span x-text="$store.i.t('fee.commission')"></span><span x-text="'− ' + $store.i.money(detail.fees.commission_cents)"></span></div>
+                    <div class="row between"><b x-text="$store.i.t('fee.payout')"></b><b x-text="$store.i.money(detail.fees.seller_payout_cents)"></b></div>
+                    <small class="muted" x-show="detail.payment_method !== 'mobile_money' && (detail.fees.commission_cents + detail.fees.app_fee_cents) > 0"
+                           x-text="$store.i.t('fee.owe_note', { amount: $store.i.money(detail.fees.commission_cents + detail.fees.app_fee_cents) })"></small>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <div class="row between"><span x-text="detail.role === 'seller' ? $store.i.t('fee.buyer_pays') : $store.i.t('cart.total')"></span>
+              <strong class="price lg" x-text="$store.i.money(detail.fees ? detail.fees.buyer_total_cents : detail.total_cents)"></strong></div>
           </div>
           <div class="df">
             <button type="button" class="btn pri block" x-show="detail.role === 'seller' && detail.payment_method === 'credit' && !detail.paid_at && detail.status !== 'cancelled'" x-bind:disabled="busy" x-on:click="markPaid(detail.id)">

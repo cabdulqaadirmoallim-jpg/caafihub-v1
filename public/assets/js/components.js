@@ -481,7 +481,24 @@ document.addEventListener('alpine:init', function () {
         this.seller = cart.state().seller_name || '';
         this.problems = cart.issues(this.buyerType);
         if (this.pay === 'credit' && !this.creditLine) this.pay = 'cod'; // seller changed: no credit with the new one
+        this.requote();
       },
+      // what the server says this cart costs (goods + app fee); the page never works fees out itself
+      quote: null, quoteSeq: 0, quoteTimer: null,
+      requote() {
+        clearTimeout(this.quoteTimer);
+        if (!this.lines.length) { this.quote = null; return; }
+        const self = this;
+        this.quoteTimer = setTimeout(async function () {
+          const seq = ++self.quoteSeq;
+          const items = cart.lines().map(function (l) { return { listing_id: l.listing_id, qty: l.qty }; });
+          try {
+            const q = await CH.api('POST', '/checkout/quote', { items: items });
+            if (seq === self.quoteSeq) self.quote = q;
+          } catch (e) { if (seq === self.quoteSeq) self.quote = null; } // the server still prices the order itself
+        }, 250);
+      },
+      get payTotal() { return this.quote ? this.quote.buyer_total_cents : this.total; },
       async add(l) {
         let r = cart.add(l);
         if (!r.ok && r.error === 'one_seller') {
@@ -874,6 +891,140 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // ---------- Super Admin: commission & fee management, revenue, live preview, change history ----------
+  // Every amount shown here comes from the server (rules, preview, revenue). Changes are new dated versions with a reason.
+  Alpine.data('adminFees', function () {
+    const blank = function () { return { type: null, channel: 'b2c', category: 'prescription', seller: '', pct: '', enabled: true, fee: '', belowOn: false, below: '', first: false, when: 'now', at: '', reason: '' }; };
+    return {
+      data: null, rev: null, days: 30, log: [], sellers: [], err: '', busy: false, ed: blank(), edErr: '',
+      pv: { channel: 'b2c', amount: '12.00', rx: false, seller: '' }, pvr: null, pvErr: '', pvTimer: null,
+      channels: ['b2c', 'b2b_pharmacy', 'b2b_clinic', 'b2b_other'],
+      async init() { await Promise.all([this.load(), this.loadRev(), this.loadLog(), this.loadSellers()]); this.preview(); },
+      async load() { try { this.data = await CH.api('GET', '/admin/fees'); this.err = ''; } catch (e) { this.err = Alpine.store('i').err(e.message); } },
+      async loadRev() { try { this.rev = await CH.api('GET', '/admin/revenue?days=' + this.days); } catch (e) { fail(e); } },
+      async loadLog() { try { this.log = await CH.api('GET', '/admin/fees/audit-log'); } catch (e) { this.log = []; } },
+      async loadSellers() {
+        try {
+          const rows = await CH.api('GET', '/admin/orgs?status=verified');
+          this.sellers = rows.filter(function (o) { return o.org_type !== 'customer'; });
+        } catch (e) { this.sellers = []; }
+      },
+      pct(b) { return b == null ? '—' : CH.bpsToPct(b) + '%'; },
+      rule(scope, channel, category) {
+        const list = (this.data && this.data.commission) || [];
+        return list.filter(function (r) { return r.scope === scope && r.channel === channel && (category == null || r.category === category); })[0] || null;
+      },
+      get categoryRules() { return ((this.data && this.data.commission) || []).filter(function (r) { return r.scope === 'category'; }); },
+      get sellerRules() { return ((this.data && this.data.commission) || []).filter(function (r) { return r.scope === 'seller'; }); },
+      fee(ch) { return this.data && this.data.platform_fees ? this.data.platform_fees[ch] : null; },
+      get scheduled() {
+        const d = this.data && this.data.scheduled;
+        if (!d) return [];
+        return d.commission.map(function (r) { return Object.assign({ kind: 'commission' }, r); })
+          .concat(d.platform_fees.map(function (r) { return Object.assign({ kind: 'app-fee' }, r); }));
+      },
+      open(type, r) {
+        const e = blank(); e.type = type;
+        if (type === 'default') { e.channel = r.channel; e.pct = CH.bpsToPct(r.bps); }
+        if (type === 'appfee') {
+          const f = this.fee(r) || {}; e.channel = r; e.enabled = !!f.enabled; e.fee = ((f.fixed_cents || 0) / 100).toFixed(2);
+          e.belowOn = f.small_order_below_cents != null; e.below = e.belowOn ? (f.small_order_below_cents / 100).toFixed(2) : '3.00'; e.first = !!f.first_order_free;
+        }
+        this.ed = e; this.edErr = '';
+      },
+      when() {
+        if (this.ed.when === 'now') return null;
+        const t = new Date(this.ed.at);
+        return isNaN(t.getTime()) || t.getTime() <= Date.now() ? false : t.toISOString();
+      },
+      async save() {
+        const e = this.ed; this.edErr = '';
+        const at = this.when();
+        if (at === false) { this.edErr = tr('fee.err_when'); return; }
+        if (!CH.reasonOk(e.reason)) { this.edErr = tr('fee.err_reason'); return; }
+        let path, body, summary;
+        if (e.type === 'appfee') {
+          const fixed = CH.moneyToCents(e.fee);
+          const below = e.belowOn ? CH.moneyToCents(e.below) : null;
+          if (fixed === null || fixed > 1000) { this.edErr = tr('fee.err_fee'); return; }
+          if (e.belowOn && (below === null || below < 1)) { this.edErr = tr('fee.err_below'); return; }
+          path = '/admin/fees/app-fee';
+          body = { channel: e.channel, enabled: e.enabled, fixed_cents: fixed, small_order_below_cents: below, first_order_free: e.first };
+          summary = tr('fee.q_appfee', { who: tr('fee.ch_' + e.channel), fee: e.enabled ? Alpine.store('i').money(fixed) : tr('fee.off') });
+        } else {
+          const bps = CH.pctToBps(e.pct);
+          if (bps === null) { this.edErr = tr('fee.err_pct'); return; }
+          path = '/admin/fees/commission';
+          body = { scope: e.type, bps: bps };
+          if (e.type !== 'seller') body.channel = e.channel;
+          if (e.type === 'category') body.category = e.category;
+          if (e.type === 'seller') {
+            if (!e.seller) { this.edErr = tr('fee.err_seller'); return; }
+            body.seller_org_id = Number(e.seller);
+          }
+          summary = tr('fee.q_commission', { what: this.label(body), pct: CH.bpsToPct(bps) + '%' });
+        }
+        body.reason = e.reason.trim();
+        if (at) body.effective_from = at;
+        summary += ' ' + (at ? tr('fee.q_from', { at: new Date(at).toLocaleString() }) : tr('fee.q_now'));
+        if (!(await ask(summary, { yes: tr('common.save') }))) return;
+        this.busy = true;
+        try {
+          if (path === '/admin/fees/app-fee') await CH.api('POST', '/admin/fees/app-fee', body);
+          else await CH.api('POST', '/admin/fees/commission', body);
+          app().toast(tr(at ? 'fee.scheduled_ok' : 'fee.saved'));
+          this.ed = blank();
+          await Promise.all([this.load(), this.loadLog()]); this.preview();
+        } catch (er) { this.edErr = Alpine.store('i').err(er.message); } finally { this.busy = false; }
+      },
+      label(r) {
+        if (r.scope === 'seller') {
+          const s = this.sellers.filter(function (o) { return o.id === Number(r.seller_org_id); })[0];
+          return tr('fee.for_seller', { name: (s && s.name) || r.seller_name || ('#' + r.seller_org_id) });
+        }
+        const base = tr('fee.ch_' + r.channel);
+        return r.scope === 'category' ? base + ' · ' + tr('fee.cat_' + r.category) : base;
+      },
+      async remove(r) {
+        const reason = await ask(tr('fee.q_remove', { what: this.label(r) }), { input: true, label: tr('fee.reason'), yes: tr('fee.remove'), danger: true });
+        if (!reason) return; // cancelled (the dialog itself checks the reason)
+        const body = { scope: r.scope, bps: null, reason: String(reason).trim() };
+        if (r.scope === 'seller') body.seller_org_id = Number(r.seller_org_id); else { body.channel = r.channel; body.category = r.category; }
+        try { await CH.api('POST', '/admin/fees/commission', body); app().toast(tr('fee.saved')); await Promise.all([this.load(), this.loadLog()]); this.preview(); } catch (e) { fail(e); }
+      },
+      async cancel(r) {
+        if (!(await ask(tr('fee.q_cancel'), { danger: true, yes: tr('fee.cancel') }))) return;
+        try {
+          if (r.kind === 'commission') await CH.api('DELETE', '/admin/fees/commission/' + r.id);
+          else await CH.api('DELETE', '/admin/fees/app-fee/' + r.id);
+          app().toast(tr('fee.cancelled')); await Promise.all([this.load(), this.loadLog()]);
+        } catch (e) { fail(e); }
+      },
+      preview() {
+        clearTimeout(this.pvTimer);
+        const self = this;
+        this.pvTimer = setTimeout(async function () {
+          const cents = CH.moneyToCents(self.pv.amount);
+          self.pvErr = '';
+          if (!cents) { self.pvr = null; self.pvErr = tr('fee.err_amount'); return; }
+          try {
+            self.pvr = await CH.api('POST', '/admin/fees/preview', { channel: self.pv.channel, subtotal_cents: cents, prescription: self.pv.rx,
+              seller_org_id: self.pv.seller ? Number(self.pv.seller) : null });
+          } catch (e) { self.pvr = null; self.pvErr = Alpine.store('i').err(e.message); }
+        }, 250);
+      },
+      logText(a) {
+        const d = a.details || {};
+        if (a.action === 'fees.commission') return this.label({ scope: d.scope, channel: d.channel, category: d.category, seller_org_id: d.seller_org_id }) + ': ' + this.pct(d.old_bps) + ' → ' + (d.new_bps === null ? tr('fee.removed') : this.pct(d.new_bps));
+        if (a.action === 'fees.app_fee') {
+          const v = function (x) { return !x ? '—' : (x.enabled ? Alpine.store('i').money(x.fixed_cents) : tr('fee.off')); };
+          return tr('fee.ch_' + d.channel) + ' · ' + tr('fee.app_fee') + ': ' + v(d.old) + ' → ' + v(d.new);
+        }
+        return tr('fee.cancelled');
+      },
+    };
+  });
+
   // ---------- assistant: a chat helper for customers and pharmacies/clinics (no external AI) ----------
   // It reads the user's message (CH.assistIntent), answers from the user's own data through the normal API,
   // and offers buttons that use the existing screens. Nothing is stored or sent anywhere else.
@@ -946,7 +1097,7 @@ document.addEventListener('alpine:init', function () {
         const acts = [{ kind: 'goto', label: tr('bot.open_orders'), tab: 'orders' }];
         if (o.driver_name && o.driver_phone && o.status !== 'delivered' && o.status !== 'cancelled') acts.unshift({ kind: 'tel', label: tr('bot.call_driver', { name: o.driver_name }), tel: o.driver_phone });
         if (row.my_role === 'buyer' && (o.status === 'delivered' || o.status === 'cancelled')) acts.push({ kind: 'reorder', label: tr('orders.reorder'), id: o.id });
-        this.bot(tr('bot.order_' + (row.my_role === 'buyer' ? 'buy' : 'sell'), { id: o.id, status: tr('status.' + o.status), other: other || '', total: Alpine.store('i').money(o.total_cents) })
+        this.bot(tr('bot.order_' + (row.my_role === 'buyer' ? 'buy' : 'sell'), { id: o.id, status: tr('status.' + o.status), other: other || '', total: Alpine.store('i').money(row.my_role === 'buyer' && o.fees ? o.fees.buyer_total_cents : o.total_cents) })
           + (o.driver_name && o.status === 'shipped' ? ' ' + tr('bot.on_way', { name: o.driver_name }) : ''), { actions: acts });
       },
       async incoming() {

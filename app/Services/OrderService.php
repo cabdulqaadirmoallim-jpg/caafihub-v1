@@ -64,6 +64,7 @@ final class OrderService
 
             $lines = [];
             $total = 0;
+            $feeLines = [];
             foreach ($rows as $r) {
                 $qty = $want[$r->id];
                 if (!$r->active) {
@@ -94,7 +95,10 @@ final class OrderService
                 if ($need > 0) {
                     throw new ApiError("{$r->mname}: not enough stock", 409);
                 }
+                $feeLines[] = ['listing_id' => (int) $r->id, 'amount' => $qty * (int) $r->unit_price_cents, 'rx' => (bool) $r->rx];
             }
+            // commission and app fee, worked out now and locked on the order (later rule changes never touch it)
+            $fees = FeeEngine::compute($buyer, (int) $sellerId, $feeLines);
 
             // pay later: needs an active credit line with room for this total (locked until commit)
             $due = $pay === 'credit' ? Credit::reserve($buyer, (int) $sellerId, $total) : null;
@@ -108,6 +112,7 @@ final class OrderService
                 'delivery_address' => $address,
                 'delivery_phone'   => $phone,
             ]);
+            FeeEngine::lock($oid, $fees);
             self::event($oid, 'placed', $buyer->id);
             foreach ($lines as [$lid, $bid, $qty, $price]) {
                 DB::table('order_items')->insert([
@@ -191,7 +196,8 @@ final class OrderService
     }
 
     /** order_dict() */
-    public static function toArray(int $oid): array
+    /** @param object|null $viewer the organization asking: decides which fee figures it may see */
+    public static function toArray(int $oid, ?object $viewer = null): array
     {
         $o = DB::selectOne(
             'SELECT o.*, b.name AS buyer_name, s.name AS seller_name FROM orders o '
@@ -209,6 +215,7 @@ final class OrderService
         $d = (array) $o;
         $d['items'] = $items;
         $d['events'] = DB::select('SELECT kind, note, created_at FROM order_events WHERE order_id=? ORDER BY id', [$oid]);
+        $d['fees'] = FeeEngine::forRole(FeeEngine::forOrder($o), $viewer ? self::role($o, $viewer) : 'buyer');
         return $d;
     }
 }

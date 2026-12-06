@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminOperationsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CreditController;
+use App\Http\Controllers\FeeController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\MetaController;
@@ -50,6 +51,7 @@ Route::middleware('auth.jwt:verified')->group(function () {
 
     // orders
     Route::post('/orders', [OrderController::class, 'store']);
+    Route::post('/checkout/quote', [FeeController::class, 'quote']);
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{oid}', [OrderController::class, 'show'])->whereNumber('oid');
     Route::get('/orders/{oid}/reorder', [OrderController::class, 'reorder'])->whereNumber('oid');
@@ -88,4 +90,12 @@ Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
     Route::get('/trade-relationships', [AdminController::class, 'trade']);
     Route::post('/trade-relationships', [AdminController::class, 'setTrade']);
     Route::get('/audit-log', [AdminController::class, 'auditLog']);
+    // commission & fee management
+    Route::get('/fees', [FeeController::class, 'index']);
+    Route::post('/fees/commission', [FeeController::class, 'setCommission']);
+    Route::post('/fees/app-fee', [FeeController::class, 'setPlatformFee']);
+    Route::delete('/fees/{kind}/{id}', [FeeController::class, 'cancelScheduled'])->whereIn('kind', ['commission', 'app-fee'])->whereNumber('id');
+    Route::post('/fees/preview', [FeeController::class, 'preview']);
+    Route::get('/fees/audit-log', [FeeController::class, 'auditLog']);
+    Route::get('/revenue', [FeeController::class, 'revenue']);
 });

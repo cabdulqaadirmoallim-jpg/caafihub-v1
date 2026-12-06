@@ -56,7 +56,15 @@
       </div>
     </div>
     <div class="df" x-show="lines.length">
-      <div class="row between"><span x-text="$store.i.t('cart.total')"></span><strong class="price lg" x-text="$store.i.money(total)"></strong></div>
+      <template x-if="quote && (quote.app_fee_cents > 0 || quote.app_fee_exemption)">
+        <div class="fee-lines">
+          <div class="row between"><span x-text="$store.i.t('fee.goods')"></span><span x-text="$store.i.money(quote.subtotal_cents)"></span></div>
+          <div class="row between"><span x-text="$store.i.t('fee.app_fee')"></span>
+            <span x-text="quote.app_fee_exemption ? $store.i.t('fee.free') : $store.i.money(quote.app_fee_cents)"></span></div>
+          <small class="muted" x-show="quote.app_fee_exemption" x-text="quote.app_fee_exemption ? $store.i.t('fee.why_' + quote.app_fee_exemption) : ''"></small>
+        </div>
+      </template>
+      <div class="row between"><span x-text="$store.i.t('cart.total')"></span><strong class="price lg" x-text="$store.i.money(payTotal)"></strong></div>
       <small class="muted" x-show="!deliveryReady" x-text="$store.i.t('cart.need_delivery')"></small>
       <button type="button" class="btn buy lg block" x-on:click="checkout()" x-bind:disabled="placing || problems.length > 0 || lines.length === 0 || !deliveryReady || (pay === 'credit' && !creditOk)">
         <span x-text="placing ? $store.i.t('common.loading') : $store.i.t('cart.place')"></span>

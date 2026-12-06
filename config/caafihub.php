@@ -27,7 +27,8 @@ return [
     'min_shelf_days' => (int) env('CAAFIHUB_MIN_SHELF_DAYS', 30),
 
     // No implicit commission rate: explicitly configure the approved basis points before recording money.
-    'finance' => ['commission_bps' => env('CAAFIHUB_COMMISSION_BPS')],
+    // Commission and app fee are set by the Super Admin (fee engine: commission_rules, platform_fee_rules),
+    // not here. CAAFIHUB_COMMISSION_BPS is no longer read.
 
     // Keep disabled until clinical licensing, privacy, retention and staging checks pass.
     'prescriptions' => ['enabled' => filter_var(env('CAAFIHUB_PRESCRIPTIONS_ENABLED', false), FILTER_VALIDATE_BOOLEAN)],

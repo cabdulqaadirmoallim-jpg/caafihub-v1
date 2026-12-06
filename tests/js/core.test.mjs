@@ -455,3 +455,26 @@ test('assistant: stock that needs attention', () => {
   assert.deepEqual(a.low.map((x) => [x.name, x.qty]), [['ORS', 0], ['Empty', 0], ['Vitamin C', 30]]); // expired stock does not count; below MOQ is low
   CH.env.today = () => '2026-11-27';
 });
+
+test('fees: percent and money input, server amounts win in the money panel', () => {
+  assert.equal(CH.pctToBps('5'), 500);
+  assert.equal(CH.pctToBps('2.5'), 250);
+  assert.equal(CH.pctToBps('2,75'), 275);
+  assert.equal(CH.pctToBps('0'), 0);
+  assert.equal(CH.pctToBps('50'), 5000);
+  for (const bad of ['51', '-1', '5.555', 'five', '', '100', null]) assert.equal(CH.pctToBps(bad), null, String(bad));
+  assert.equal(CH.bpsToPct(250), '2.5');
+  assert.equal(CH.bpsToPct(500), '5');
+  assert.equal(CH.moneyToCents('0.20'), 20);
+  assert.equal(CH.moneyToCents('$3'), 300);
+  assert.equal(CH.moneyToCents('0,2'), 20);
+  for (const bad of ['', 'abc', '1.234', '-1', '12345']) assert.equal(CH.moneyToCents(bad), null, bad);
+
+  const order = { status: 'delivered', payment_method: 'mobile_money', total_cents: 1200 };
+  let p = CH.moneyPlan({ status: 'unrecorded', entries: [], expected: { payment_cents: 1220, settlement_cents: null, refund_cents: null } }, order);
+  assert.deepEqual(p.actions, [{ kind: 'payment', amount: 1220 }]); // goods + app fee, from the server
+  p = CH.moneyPlan({ status: 'recorded', entries: [{ kind: 'payment', amount_cents: 1220, commission_bps: 500 }], expected: { payment_cents: null, settlement_cents: 1140, refund_cents: 1220 } }, order);
+  assert.deepEqual(p.actions, [{ kind: 'settlement', amount: 1140 }, { kind: 'refund', amount: 1220 }]);
+  p = CH.moneyPlan({ status: 'settled', entries: [], expected: { payment_cents: null, settlement_cents: null, refund_cents: null } }, order);
+  assert.deepEqual(p.actions, []);
+});
