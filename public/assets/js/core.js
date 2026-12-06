@@ -160,6 +160,9 @@
     return data;
   }
 
+  // CaafiHub support address (owner, 06 Dec 2026)
+  const SUPPORT_EMAIL = 'caafihub@gmail.com';
+
   // ---------- assistant (no external AI): work out what a message asks, in Somali or English ----------
   // Returns { intent, term, orderId }. Answers are built in the page from the user's own data (existing API).
   const BOT_WORDS = {
@@ -563,7 +566,7 @@
     env: env, DICT: DICT, LANGS: LANGS,
     lang: lang, setLang: setLang, t: t, errorText: errorText,
     ApiError: ApiError, api: api, Auth: Auth, login: login, logout: logout, homeFor: homeFor, recoveryFromHash: recoveryFromHash,
-    normText: normText, assistIntent: assistIntent, stockAlerts: stockAlerts,
+    SUPPORT_EMAIL: SUPPORT_EMAIL, normText: normText, assistIntent: assistIntent, stockAlerts: stockAlerts,
     fetchFile: fetchFile, rxFileProblem: rxFileProblem,
     feeFor: feeFor, moneyPlan: moneyPlan, refOk: refOk,
     mfaState: mfaState, mfaNext: mfaNext, verifiedFactors: verifiedFactors, normCode: normCode, groupSecret: groupSecret, afterLogin: afterLogin, MFA_REQUIRED: MFA_REQUIRED,

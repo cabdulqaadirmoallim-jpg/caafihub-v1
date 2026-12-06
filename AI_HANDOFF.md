@@ -170,3 +170,14 @@ Owner request (06 Dec, chat): build a customer/retailer chatbot and connect it. 
 - Open owner questions: support contact (phone/email) for "talk to someone"; whether to add an AI model (which provider, budget,
   privacy wording) later.
 Tests: node 45 (intent + stock alerts), phpunit 83 (contract test covers the helper's API calls), browser 41/41 laptop + phone.
+
+## 2026-12-06 05:30 UTC | Claude | owner decisions + merge/deploy of #31/#32/#33
+Owner decisions (06 Dec, chat):
+- Commission is NOT a fixed rate. #28 supports only one global rate (CAAFIHUB_COMMISSION_BPS), so it stays unset: recording money
+  answers "Financial policy is not configured" until the variable-rate rule is defined (owner to say how it varies) and built.
+- Yes: CaafiHub holds customers' mobile-money payments.
+- Support contact: caafihub@gmail.com (chat helper "talk to someone" + 2FA "lost your phone?").
+- Prescriptions are checked by a licensed pharmacist; CaafiHub keeps the pharmacist's licence on file (matches the Super Admin
+  authorisation with licence number + expiry). Prescriptions stay switched off until the owner turns them on.
+- Not answered yet: 2FA recovery procedure, AI for the chat helper -> 2FA stays off; helper stays without external AI.
+Owner approved: merge #33 -> #32 -> #31 -> main and deploy (all new features off by default).

@@ -915,7 +915,10 @@ document.addEventListener('alpine:init', function () {
         if (k === 'stock') return this.stock();
         if (k === 'credit') return this.credit();
         if (k === 'rx') return this.rx();
-        if (k === 'pay' || k === 'delivery' || k === 'security' || k === 'contact') {
+        if (k === 'contact') {
+          return this.bot(tr('bot.faq_contact', { email: CH.SUPPORT_EMAIL }), { actions: [{ kind: 'mail', label: tr('bot.email_us'), to: CH.SUPPORT_EMAIL }] });
+        }
+        if (k === 'pay' || k === 'delivery' || k === 'security') {
           return this.bot(tr('bot.faq_' + k + (this.business && (k === 'pay' || k === 'delivery') ? '_biz' : '')));
         }
         return this.bot(tr('bot.unknown'), { chips: true });
@@ -999,6 +1002,7 @@ document.addEventListener('alpine:init', function () {
         else if (a.kind === 'search') window.dispatchEvent(new CustomEvent('ch-search', { detail: a.term }));
         else if (a.kind === 'reorder') window.dispatchEvent(new CustomEvent('ch-reorder', { detail: a.id }));
         else if (a.kind === 'tel') { location.href = 'tel:' + String(a.tel).replace(/[ -]/g, ''); return; }
+        else if (a.kind === 'mail') { location.href = 'mailto:' + a.to + '?subject=' + encodeURIComponent('CaafiHub'); return; }
         if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) this.open = false; // phones: show the screen
       },
     };

@@ -478,7 +478,7 @@
     'mfa.set_ok': 'Two-step sign-in is on.', 'mfa.on': 'Two-step sign-in is on for your account.',
     'mfa.app': 'Authenticator app', 'mfa.remove': 'Remove', 'mfa.continue': 'Continue to my account',
     'mfa.remove_q': 'Remove this app? You will be logged out and must set up an app again to use CaafiHub.',
-    'mfa.lost': 'Lost your phone? Contact CaafiHub support to reset two-step sign-in.',
+    'mfa.lost': 'Lost your phone? Email CaafiHub support at caafihub@gmail.com to reset two-step sign-in.',
   });
   Object.assign(so, {
     'mfa.nav': 'Amniga', 'mfa.title': 'Galitaan laba-tallaabo ah',
@@ -495,7 +495,7 @@
     'mfa.set_ok': 'Galitaanka laba-tallaabada waa shidan yahay.', 'mfa.on': 'Galitaanka laba-tallaabada waa u shidan yahay akoonkaaga.',
     'mfa.app': 'App xaqiijin', 'mfa.remove': 'Ka saar', 'mfa.continue': 'U gudub akoonkayga',
     'mfa.remove_q': 'Ma ka saartaa app-kan? Waa lagaa saarayaa, waana inaad mar kale app diyaarisaa si aad CaafiHub u isticmaasho.',
-    'mfa.lost': 'Telefoonkii ma lumisay? La xiriir taageerada CaafiHub si loo dib-u-dejiyo galitaanka laba-tallaabada.',
+    'mfa.lost': 'Telefoonkii ma lumisay? Email u dir taageerada CaafiHub (caafihub@gmail.com) si loo dib-u-dejiyo galitaanka laba-tallaabada.',
   });
 
   // ---- money held by CaafiHub (Dec 2026) ----
@@ -610,7 +610,8 @@
     'bot.faq_delivery': 'The pharmacy confirms your order and sends it. When a driver is on the way you see their name and phone in the order. Times depend on the pharmacy.',
     'bot.faq_delivery_biz': 'The supplier confirms and sends your order. The driver\'s name and phone appear in the order once it is on the way.',
     'bot.faq_security': 'Forgot your password? Use "Forgot password?" on the log-in page. If two-step sign-in is on, you need the 6-digit code from your authenticator app each time you log in.',
-    'bot.faq_contact': 'For an order, contact the pharmacy or supplier: their name, and the driver\'s phone, are in the order. For account problems, contact CaafiHub support.',
+    'bot.faq_contact': 'For an order, contact the pharmacy or supplier: their name, and the driver\'s phone, are in the order. For account problems, email CaafiHub support: {email}.',
+    'bot.email_us': 'Email CaafiHub',
   });
   Object.assign(so, {
     'bot.title': 'Caawiyaha CaafiHub', 'bot.sub': 'Wuxuu ka jawaabaa akoonkaaga CaafiHub', 'bot.fab': 'Caawimaad', 'bot.ph': 'Qor su\'aal, tusaale "qiimaha paracetamol"', 'bot.send': 'Dir',
@@ -637,7 +638,8 @@
     'bot.faq_delivery': 'Farmashiyaha ayaa xaqiijiya dalabkaaga oo soo dira. Marka darawal soo socdo, magaciisa iyo telefoonkiisa ayaad ku arkaysaa dalabka. Waqtigu wuxuu ku xiran yahay farmashiyaha.',
     'bot.faq_delivery_biz': 'Alaab-qeybiyaha ayaa xaqiijiya oo soo dira dalabkaaga. Magaca iyo telefoonka darawalka ayaa ka muuqda dalabka marka uu jidka ku jiro.',
     'bot.faq_security': 'Password-ka ma ilowday? Isticmaal "Password-ka ma ilowday?" ee bogga galitaanka. Haddii galitaanka laba-tallaabadu shidan yahay, mar kasta oo aad gasho waxaad u baahan tahay koodhka 6-da lambar ah ee app-ka xaqiijinta.',
-    'bot.faq_contact': 'Dalab ahaan, la xiriir farmashiyaha ama alaab-qeybiyaha: magacooda iyo telefoonka darawalka ayaa ku jira dalabka. Dhibaatooyinka akoonka, la xiriir taageerada CaafiHub.',
+    'bot.faq_contact': 'Dalab ahaan, la xiriir farmashiyaha ama alaab-qeybiyaha: magacooda iyo telefoonka darawalka ayaa ku jira dalabka. Dhibaatooyinka akoonka, email u dir taageerada CaafiHub: {email}.',
+    'bot.email_us': 'Email u dir CaafiHub',
   });
 
   return { en: en, so: so };
