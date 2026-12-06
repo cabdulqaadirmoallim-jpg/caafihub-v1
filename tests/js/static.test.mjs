@@ -52,6 +52,8 @@ const DYNAMIC = {
   'fin.do_': ['payment', 'settlement', 'refund'], 'fin.confirm_': ['payment', 'settlement', 'refund'],
   'fin.k_': ['payment', 'commission', 'settlement', 'refund'],
   'rx.st_': ['pending', 'approved', 'rejected'],
+  'bot.chip_': ['find', 'order', 'pay', 'delivery', 'contact', 'rx', 'incoming', 'stock', 'credit'],
+  'bot.faq_': ['pay', 'pay_biz', 'delivery', 'delivery_biz', 'security', 'contact'], 'bot.order_': ['buy', 'sell'],
 };
 
 test('every i18n key used by views/components exists (static + dynamic)', () => {

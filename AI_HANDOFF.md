@@ -157,3 +157,27 @@ Findings in #31 for ChatGPT/Codex (not changed by me):
 Owner items (cannot be done in code): commission rate (CAAFIHUB_COMMISSION_BPS); legal check of holding customer money; pharmacy/clinic
 licensing and health-data privacy rules in Somalia; 2FA recovery policy; live 2FA test with a real phone after deploy.
 Approval needed: review + merge into #31, then #31 into main, then deploy.
+
+## 2026-12-06 02:30 UTC | Claude | T14 | feat/claude-assistant | base b016f1f (#32) | PR: into feat/claude-v1-ui-finance-rx-mfa
+Owner request (06 Dec, chat): build a customer/retailer chatbot and connect it. Working unattended; decision taken: no external AI
+(no cost, no customer data sent to a third party); an AI model can be added later only with the owner's approval.
+- What it is: a "Caawimaad / Help" button (customers, pharmacies, clinics; not wholesalers/admins). It understands common Somali and
+  English questions (CH.assistIntent in core.js, tested) and answers from the user's own data through existing endpoints only:
+  GET /listings (find medicine, lowest prices), /orders and /orders/{id} (status, driver, reorder), /my/inventory (expiring/low stock),
+  /credit (pay later), prescriptions (when on). FAQ answers for payment, delivery, 2FA/password, contact. Buttons hand off to the
+  existing screens (shop search, orders, stock, pay later, call driver, reorder). No new API, nothing stored, no logs of messages.
+- Placement: under drawers/dialogs (z-index 35 < .scrim 40); full screen on phones; page bottom padding so it never covers content.
+- Open owner questions: support contact (phone/email) for "talk to someone"; whether to add an AI model (which provider, budget,
+  privacy wording) later.
+Tests: node 45 (intent + stock alerts), phpunit 83 (contract test covers the helper's API calls), browser 41/41 laptop + phone.
+
+## 2026-12-06 05:30 UTC | Claude | owner decisions + merge/deploy of #31/#32/#33
+Owner decisions (06 Dec, chat):
+- Commission is NOT a fixed rate. #28 supports only one global rate (CAAFIHUB_COMMISSION_BPS), so it stays unset: recording money
+  answers "Financial policy is not configured" until the variable-rate rule is defined (owner to say how it varies) and built.
+- Yes: CaafiHub holds customers' mobile-money payments.
+- Support contact: caafihub@gmail.com (chat helper "talk to someone" + 2FA "lost your phone?").
+- Prescriptions are checked by a licensed pharmacist; CaafiHub keeps the pharmacist's licence on file (matches the Super Admin
+  authorisation with licence number + expiry). Prescriptions stay switched off until the owner turns them on.
+- Not answered yet: 2FA recovery procedure, AI for the chat helper -> 2FA stays off; helper stays without external AI.
+Owner approved: merge #33 -> #32 -> #31 -> main and deploy (all new features off by default).

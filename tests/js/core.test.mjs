@@ -415,3 +415,43 @@ test('prescriptions: file check, upload body and protected download', async () =
   CH.env.fetch = async () => fakeRes(404, { error: 'Prescription request not found' });
   await assert.rejects(CH.fetchFile('/prescriptions/2/document'), (e) => e.status === 404 && e.message === 'Prescription request not found');
 });
+
+test('assistant: understands common Somali and English questions', () => {
+  const i = (m) => CH.assistIntent(m);
+  assert.deepEqual(i('Paracetamol meeqa?'), { intent: 'find', term: 'paracetamol', orderId: null });
+  assert.deepEqual(i('do you have amoxicillin 500mg'), { intent: 'find', term: 'amoxicillin', orderId: null });
+  assert.deepEqual(i('how much is vitamin c'), { intent: 'find', term: 'vitamin c', orderId: null });
+  assert.deepEqual(i('ORS'), { intent: 'find', term: 'ors', orderId: null });         // just the medicine name
+  assert.equal(i('dalabkaygu xaggee marayaa').intent, 'order');
+  assert.equal(i('dalabkaygu xaggee marayaa').term, '');
+  assert.deepEqual(i('where is my order #12'), { intent: 'order', term: '', orderId: 12 });
+  assert.equal(i('dalabka 7').orderId, 7);
+  assert.equal(i('Salaan').intent, 'help');
+  assert.equal(i('warqaddayda dhakhtarka').intent, 'rx');
+  assert.equal(i('bakhaarka maxaa dhacaya').intent, 'stock');
+  assert.equal(i('new orders to confirm').intent, 'incoming');
+  assert.equal(i('dalabyada cusub').intent, 'incoming');
+  assert.equal(i('deynta bixi dambe').intent, 'credit');
+  assert.equal(i('pay later limit').intent, 'credit');                 // not "payment"
+  assert.equal(i('sideen lacagta u bixiyaa').intent, 'pay');
+  assert.equal(i('goorma ayaa la keenaa').intent, 'delivery');
+  assert.equal(i('2FA koodh').intent, 'security');
+  assert.equal(i('la xiriir qof').intent, 'contact');
+  assert.equal(i('xxxx yyyy zzzz wwww').intent, 'unknown');
+  assert.equal(i('').intent, 'unknown');
+  assert.equal(CH.normText(' Dalab’ka  #12!! '), 'dalabka #12');
+});
+
+test('assistant: stock that needs attention', () => {
+  CH.env.today = () => '2026-12-06';
+  const groups = [
+    { name: 'Paracetamol', strength: '500mg', min_order_qty: 1, batches: [{ batch_no: 'A', expiry_date: '2027-12-01', qty_on_hand: 5 }, { batch_no: 'B', expiry_date: '2027-01-15', qty_on_hand: 40 }] },
+    { name: 'ORS', strength: '', min_order_qty: 1, batches: [{ batch_no: 'C', expiry_date: '2026-11-30', qty_on_hand: 9 }] },
+    { name: 'Vitamin C', strength: '500mg', min_order_qty: 50, batches: [{ batch_no: 'D', expiry_date: '2028-01-01', qty_on_hand: 30 }] },
+    { name: 'Empty', strength: '', min_order_qty: 1, batches: [{ batch_no: 'E', expiry_date: '2026-12-01', qty_on_hand: 0 }] },
+  ];
+  const a = CH.stockAlerts(groups, 90, 10);
+  assert.deepEqual(a.expiring.map((x) => [x.name, x.batch_no, x.days]), [['ORS', 'C', -6], ['Paracetamol', 'B', 40]]);
+  assert.deepEqual(a.low.map((x) => [x.name, x.qty]), [['ORS', 0], ['Empty', 0], ['Vitamin C', 30]]); // expired stock does not count; below MOQ is low
+  CH.env.today = () => '2026-11-27';
+});

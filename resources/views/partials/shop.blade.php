@@ -1,6 +1,6 @@
 {{-- Business buying ("Buy stock"): the same medicine from every supplier this business may buy from, side by side.
      Used by pharmacy, clinic and (when the trade map allows) wholesaler/distributor. Customers use the storefront instead. --}}
-<div class="stack" x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)" x-on:ch-credit.window="loadCredit()">
+<div class="stack" x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)" x-on:ch-search.window="q = $event.detail; go('buy'); search()" x-on:ch-credit.window="loadCredit()">
   <div class="head">
     <div>
       <h2 x-text="$store.i.t('buy.title')"></h2>

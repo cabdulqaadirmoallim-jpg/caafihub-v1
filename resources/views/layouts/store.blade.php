@@ -10,7 +10,7 @@
   <p class="center muted" style="padding:48px" x-show="!ready && !loadError" x-text="$store.i.t('common.loading')"></p>
 
   <template x-if="ready">
-    <div x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)">
+    <div x-data="shop()" x-on:ch-reorder.window="reorder($event.detail)" x-on:ch-search.window="q = $event.detail; go('shop'); search()">
       <header class="top">
         <a class="logo" href="/customer"><i><svg class="ico"><use href="#i-clinic"/></svg></i>CaafiHub</a>
         <button type="button" class="loc" x-on:click="openArea()">
@@ -58,5 +58,6 @@
       </div>
     </div>
   </template>
+  @include('partials.assistant')
 </div>
 @endsection

@@ -57,5 +57,6 @@
       </main>
     </div>
   </template>
+  @include('partials.assistant')
 </div>
 @endsection
