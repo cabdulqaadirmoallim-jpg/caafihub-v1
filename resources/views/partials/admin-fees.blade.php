@@ -7,6 +7,26 @@
   </div></div>
   <p class="alert err" role="alert" x-show="err" x-text="err"></p>
 
+  {{-- master switch: fees apply to new orders only after an explicit activation --}}
+  <template x-if="data">
+    <div class="panel stack fee-switch" x-bind:class="active ? 'on' : 'off'">
+      <div class="row between wrap">
+        <div class="grow"><h3 x-text="active ? $store.i.t('fee.is_on') : $store.i.t('fee.is_off')"></h3>
+          <p class="muted small" x-text="active ? $store.i.t('fee.on_d', { since: data.activation.since || '', by: data.activation.by || '—' }) : $store.i.t('fee.off_d')"></p></div>
+        <button type="button" class="btn pri" x-show="!active && !act.open" x-on:click="act.open = true" x-text="$store.i.t('fee.activate')"></button>
+        <button type="button" class="btn danger" x-show="active" x-on:click="deactivate()" x-text="$store.i.t('fee.deactivate')"></button>
+      </div>
+      <form class="stack" x-show="!active && act.open" x-on:submit.prevent="activate()" novalidate>
+        <p class="alert info" x-text="$store.i.t('fee.act_warn')"></p>
+        <label class="field"><span x-text="$store.i.t('fee.reason')"></span><textarea maxlength="500" x-model="act.reason"></textarea></label>
+        <label class="field"><span x-text="$store.i.t('fee.type_word')"></span><input type="text" autocomplete="off" spellcheck="false" x-model="act.word" placeholder="ACTIVATE"></label>
+        <p class="alert err" role="alert" x-show="act.err" x-text="act.err"></p>
+        <div class="row" style="gap:8px"><button type="submit" class="btn pri" x-bind:disabled="busy" x-text="$store.i.t('fee.activate')"></button>
+          <button type="button" class="btn ghost" x-on:click="act.open = false" x-text="$store.i.t('common.cancel')"></button></div>
+      </form>
+    </div>
+  </template>
+
   {{-- revenue --}}
   <div class="panel stack">
     <div class="row between wrap">
@@ -95,6 +115,7 @@
         <label class="row" style="gap:6px;align-self:flex-end;min-height:44px"><input type="checkbox" x-model="pv.rx" x-on:change="preview()"><span x-text="$store.i.t('fee.cat_prescription')"></span></label>
       </div>
       <p class="alert err" x-show="pvErr" x-text="pvErr"></p>
+      <p class="alert info" x-show="pvr && !pvr.fees_active" x-text="$store.i.t('fee.pv_off')"></p>
       <template x-if="pvr">
         <dl class="facts">
           <div><dt x-text="$store.i.t('fee.goods')"></dt><dd x-text="$store.i.money(pvr.subtotal_cents)"></dd></div>

@@ -94,6 +94,7 @@ Route::middleware('auth.jwt:admin')->prefix('admin')->group(function () {
     Route::get('/fees', [FeeController::class, 'index']);
     Route::post('/fees/commission', [FeeController::class, 'setCommission']);
     Route::post('/fees/app-fee', [FeeController::class, 'setPlatformFee']);
+    Route::post('/fees/activation', [FeeController::class, 'setActivation']);
     Route::delete('/fees/{kind}/{id}', [FeeController::class, 'cancelScheduled'])->whereIn('kind', ['commission', 'app-fee'])->whereNumber('id');
     Route::post('/fees/preview', [FeeController::class, 'preview']);
     Route::get('/fees/audit-log', [FeeController::class, 'auditLog']);

@@ -29,11 +29,16 @@ final class OrderService
     private const DEADLOCK_RETRIES = 3;
 
     /** @param array<int,int> $want listing_id => qty */
-    public static function place(object $buyer, array $want, string $pay, string $address, string $phone): int
+    /**
+     * @param int|null $expectedTotal the total the buyer saw and confirmed (goods + fees). If it differs from what the
+     *                                server works out now, nothing is ordered (409): the buyer must see the new total first.
+     *                                Required whenever the order carries fees on top of the goods.
+     */
+    public static function place(object $buyer, array $want, string $pay, string $address, string $phone, ?int $expectedTotal = null): int
     {
         $cutoff = Trade::shelfCutoff();
 
-        return DB::transaction(function () use ($buyer, $want, $pay, $cutoff, $address, $phone) {
+        return DB::transaction(function () use ($buyer, $want, $pay, $cutoff, $address, $phone, $expectedTotal) {
             $ids = array_keys($want);
             $marks = implode(',', array_fill(0, count($ids), '?'));
             $rows = DB::select(
@@ -99,6 +104,11 @@ final class OrderService
             }
             // commission and app fee, worked out now and locked on the order (later rule changes never touch it)
             $fees = FeeEngine::compute($buyer, (int) $sellerId, $feeLines);
+            // price lock: never charge a total the buyer has not seen (fees or prices changed after the quote)
+            $mustConfirm = $fees['buyer_total_cents'] !== $fees['subtotal_cents'];
+            if (($expectedTotal !== null && $expectedTotal !== $fees['buyer_total_cents']) || ($expectedTotal === null && $mustConfirm)) {
+                throw new ApiError('The total changed. Check the new total and order again.', 409);
+            }
 
             // pay later: needs an active credit line with room for this total (locked until commit)
             $due = $pay === 'credit' ? Credit::reserve($buyer, (int) $sellerId, $total) : null;

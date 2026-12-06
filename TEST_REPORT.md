@@ -38,3 +38,11 @@ Record unavailable tests as NOT RUN, not PASS. Use isolated test data and never 
 ### T11 admin backend regression coverage
 
 `tests/Feature/AdminOperationsTest.php` tests role boundaries, privacy exclusions, order pagination and stuck filtering, credit and expiry boundaries, and suspension reason validation, persistence and audit behavior using synthetic data and the test authentication provider. Existing suspension tests now submit reasons. Run `vendor/bin/phpunit` against isolated PostgreSQL and `node --test tests/js/*.test.mjs`; no live writes or live Supabase testing are part of this change.
+
+## Run — 2026-12-06 UTC | fix/claude-fee-activation-price-lock (T16) | local (not CI) | Claude
+- PHPUnit: 94 tests OK, 1346 assertions (PostgreSQL 16 local).
+- JS: 46 pass (`node --test tests/js/*.test.mjs`).
+- Browser (Playwright, fake Supabase): e2e_fees 52/52, e2e_v1 88/88, e2e 108/108, e2e_bot 43/43.
+- Verified: fees OFF after migration; quote has no app fee while off; wrong confirmation word refused; activation by Super Admin only;
+  fee change while cart open -> order not placed, new total shown; second press places exactly one order at the new total.
+- NOT RUN: staging, live Supabase, live mobile money.

@@ -199,3 +199,18 @@ stack (the spec says React; React was removed on the owner's instruction). Finan
   (category rules use prescription / non-prescription for now), multi-seller checkout (cart is one seller per order), automatic
   collection of commission/app fee on cash and pay-later orders (reported as "to collect from sellers").
 Deploy note: once deployed, new orders immediately carry the V1 defaults (5% / 2% / $0.20). Approval needed: merge + deploy.
+
+## 2026-12-06 UTC | Claude | T16 | fix/claude-fee-activation-price-lock | base 91f05c8 (main) | PR: see below
+Owner review of PR #34 (both Priority High):
+1. Fees activated automatically on deploy. Fix: `fee_activation` table, OFF by default (migration inserts an OFF row). FeeEngine::active();
+   inactive -> commission 0 and app fee 0 on new orders (source `inactive`). Super Admin activates with reason + typed `ACTIVATE`
+   (POST /admin/fees/activation, 403 for other roles, 409 if already in that state, audited `fees.activation`). Fee tab has an ON/OFF panel.
+2. Checkout price could change between preview and order. Fix: cart fetches a fresh quote at "order", stops with a message if it differs
+   from what was shown, and sends `expected_total_cents`; the server refuses with 409 if the total differs, or if fees exist and no
+   expected total was sent. Refused orders create nothing and reserve no stock.
+Production note: PR #34 is deployed with fees ACTIVE since 07:22 UTC (before this fix). Railway logs showed no POST /orders since then.
+After this deploys, the migration's OFF row switches them off; the Super Admin must activate deliberately.
+Tests: PHPUnit 94 OK (FeeEngineTest: activation + price-lock tests, others activate fees in setUp); JS 46 OK;
+e2e_fees 52/52 (UI activation, wrong word refused, fee change mid-checkout shows new total, one order placed); e2e_v1 88/88
+(amounts with fees off); e2e 108/108; e2e_bot 43/43. Local only (fake Supabase), not staging.
+Approval needed: merge + deploy.
