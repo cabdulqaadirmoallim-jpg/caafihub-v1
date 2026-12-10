@@ -32,6 +32,18 @@ class RoleIntegrationTest extends TestCase
         return [(int) $r->json('org_id'), $this->auth($email)];
     }
 
+    public function test_supplier_purchase_policy_cannot_be_overridden_by_trade_map(): void
+    {
+        foreach (['wholesaler', 'distributor'] as $type) {
+            DB::statement('INSERT INTO trade_relationships(seller_type, buyer_type, enabled) VALUES (?,?,1) ON CONFLICT (seller_type, buyer_type) DO UPDATE SET enabled=1', ['manufacturer', $type]);
+            $this->assertFalse(\App\Services\Trade::canBuy($type));
+            $this->assertFalse(\App\Services\Trade::canTrade('manufacturer', $type));
+            $this->assertSame([], \App\Services\Catalog::buyable((object) ['org_type' => $type, 'id' => 0], '1=1', []));
+        }
+        $this->assertTrue(\App\Services\Trade::policyAllows('wholesaler', 'retailer'));
+        $this->assertTrue(\App\Services\Trade::policyAllows('retailer', 'customer'));
+    }
+
     public function test_all_five_roles_work_together(): void
     {
         DB::table('users')->insert([

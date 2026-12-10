@@ -16,6 +16,9 @@ final class Catalog
      */
     public static function buyable(object $buyer, string $where, array $params, int $limit = 200): array
     {
+        if (!Trade::canBuy($buyer->org_type)) {
+            return [];
+        }
         // Out-of-stock listings are filtered BEFORE the limit, so the rows returned are all buyable.
         $rows = DB::select(
             'SELECT * FROM (SELECT l.id, l.unit_price_cents, l.min_order_qty, '
@@ -28,7 +31,7 @@ final class Catalog
             . 'JOIN medicines m ON m.id=l.medicine_id '
             . 'JOIN organizations o ON o.id=l.seller_org_id '
             . 'JOIN trade_relationships t ON t.seller_type=o.org_type AND t.buyer_type=? AND t.enabled=1 '
-            . "WHERE l.active=1 AND o.status='verified' AND o.id<>? AND ($where)) s "
+            . "WHERE l.active=1 AND o.status='verified' AND o.org_type<>'customer' AND o.id<>? AND ($where)) s "
             . 'WHERE s.available > 0 '
             . 'ORDER BY s.name COLLATE "C", s.unit_price_cents LIMIT ' . max(1, $limit),
             array_merge([Trade::shelfCutoff(), $buyer->org_type, $buyer->id], $params)
