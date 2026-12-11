@@ -18,4 +18,5 @@ Status values: TODO, IN_PROGRESS, BLOCKED, REVIEW, DONE. Claim tasks with agent,
 | T14 | Chat helper for customers, pharmacies and clinics (no external AI) | Claude | REVIEW (Claude, feat/claude-assistant → feat/claude-v1-ui-finance-rx-mfa, 2026-12-06 UTC) |
 | T15 | Commission & fee management (fee engine, Super Admin screens, checkout quote, ledger) | Claude (asked directly by owner; finance review by ChatGPT/Codex) | DONE (PR #34 merged 91f05c8, deployed 2026-12-06 07:22 UTC) |
 | T16 | Fees need explicit Super Admin activation; checkout price lock (owner review findings, both High) | Claude | REVIEW (Claude, fix/claude-fee-activation-price-lock, 2026-12-06 UTC) |
+| T17 | Patch Composer security advisories without a major upgrade | Smart | REVIEW (fix/caafihub-composer-security-20261211, 2026-12-11 19:02 UTC; draft only) |
 Do not infer completion from a green CI run alone. No live payments or production data mutation during tests.
